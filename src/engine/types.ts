@@ -76,6 +76,7 @@ export interface GameState {
 export type GameAction =
   | { readonly type: 'INPUT_LETTER'; readonly letter: string; readonly now?: number }
   | { readonly type: 'BACKSPACE' }
+  | { readonly type: 'CLEAR_INPUT' }
   | { readonly type: 'SUBMIT_GUESS'; readonly now?: number }
   | { readonly type: 'NEW_ROUND'; readonly targetOverride?: string }
   | { readonly type: 'SWITCH_MODE'; readonly mode: GameMode; readonly targetOverride?: string }

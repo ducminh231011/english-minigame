@@ -180,7 +180,23 @@ export function App({ initialMode = 'wordle', initialTarget, dictionaries }: App
         return;
       }
 
+      if (command.kind === 'clear') {
+        if (
+          current.stage.outcome === 'playing' &&
+          current.round.mode === 'wordle' &&
+          current.round.currentInput.length > 0
+        ) {
+          event.preventDefault();
+          flashVirtualKey('BACKSPACE');
+          dispatch({ type: 'CLEAR_INPUT' });
+        }
+        return;
+      }
+
       if (command.kind === 'enter') {
+        if (event.target instanceof HTMLButtonElement) {
+          return;
+        }
         event.preventDefault();
         if (current.stage.outcome === 'playing') {
           if (current.mode === 'wordle') {
@@ -244,6 +260,9 @@ export function App({ initialMode = 'wordle', initialTarget, dictionaries }: App
             outcome={state.stage.outcome}
             pressedKey={pressedKey}
             pulsingKey={pulsingKey}
+            hasActiveInput={
+              state.round.mode === 'wordle' && state.round.currentInput.length > 0
+            }
             onLetter={handleLetter}
             onBackspace={handleBackspace}
             onEnter={handleEnter}

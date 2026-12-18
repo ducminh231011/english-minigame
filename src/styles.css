@@ -95,6 +95,11 @@ body,
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 2px 6px rgba(42, 41, 38, 0.08);
   transition: background-color 140ms ease, border-color 140ms ease, transform 80ms ease;
 }
@@ -437,6 +442,11 @@ body,
   justify-content: center;
   gap: 7px;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   font-family: var(--font-sans);
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
@@ -558,6 +568,11 @@ body,
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 140ms ease, border-color 140ms ease, transform 80ms ease;
 }
 
@@ -844,7 +859,11 @@ body,
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -856,13 +875,19 @@ body,
     box-shadow 80ms ease;
 }
 
-.kb-key--unused:hover:not(:disabled),
-.kb-key--action:hover:not(:disabled) {
-  background-color: var(--key-unused-hover);
+.kb-key svg {
+  pointer-events: none;
 }
 
-.kb-key--wordle:not(.kb-key--unused):hover:not(:disabled) {
-  filter: brightness(0.95);
+@media (hover: hover) {
+  .kb-key--unused:hover:not(:disabled),
+  .kb-key--action:hover:not(:disabled) {
+    background-color: var(--key-unused-hover);
+  }
+
+  .kb-key--wordle:not(.kb-key--unused):hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
 }
 
 .kb-key:active:not(:disabled) {
@@ -1057,6 +1082,307 @@ body,
   .kb-key {
     height: 44px;
     font-size: 14.5px;
+  }
+}
+
+@media (min-width: 821px) and (max-width: 1024px) {
+  .app-shell {
+    grid-template-columns: 40% 60%;
+  }
+
+  .game-column {
+    padding: clamp(10px, 2vh, 20px) clamp(14px, 2.2vw, 24px);
+  }
+
+  .mode-tab {
+    padding: 7px 10px;
+    gap: 5px;
+  }
+
+  .mode-tab-title {
+    font-size: 13px;
+  }
+
+  .mode-tab-meta {
+    font-size: 11px;
+  }
+
+  .status-bar {
+    padding: 0 8px 0 12px;
+    gap: 8px;
+  }
+
+  .status-text {
+    font-size: 12.5px;
+  }
+
+  .new-word-btn {
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .hangman-slots {
+    width: 100%;
+    max-width: 440px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(6px, 1.1vw, 12px);
+  }
+
+  .virtual-keyboard {
+    --kb-gap: 5px;
+    max-width: 500px;
+  }
+
+  .kb-row {
+    gap: var(--kb-gap);
+  }
+
+  .kb-key:not(.kb-key--action) {
+    flex: 0 1 calc((100% - 9 * var(--kb-gap)) / 10);
+  }
+
+  .kb-key--action {
+    flex: 1 1 56px;
+    max-width: 72px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 820px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: clamp(168px, 31dvh, 324px) minmax(0, 1fr);
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .stage-column {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .stage-mute-btn {
+    top: max(10px, env(safe-area-inset-top));
+    left: 10px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .game-column {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 8px 6px max(8px, env(safe-area-inset-bottom));
+    align-items: stretch;
+    justify-content: center;
+  }
+
+  .game-inner {
+    width: 100%;
+    max-width: 520px;
+    height: 100%;
+    margin: 0 auto;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .mode-switcher {
+    padding: 3px;
+    gap: 3px;
+    border-radius: 9px;
+  }
+
+  .mode-tab {
+    min-height: 38px;
+    padding: 5px 8px;
+    gap: 5px;
+    border-radius: 6px;
+  }
+
+  .mode-tab-title {
+    font-size: 13px;
+    line-height: 1.15;
+  }
+
+  .mode-tab-meta {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+
+  .status-bar {
+    height: auto;
+    min-height: 42px;
+    padding: 3px 4px 3px 10px;
+    gap: 8px;
+    border-radius: 8px;
+  }
+
+  .status-text {
+    font-size: 12.5px;
+  }
+
+  .status-answer {
+    padding: 2px 6px;
+    letter-spacing: 0.08em;
+  }
+
+  .new-word-btn {
+    height: 36px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+
+  .keycap-hint {
+    display: none;
+  }
+
+  .board-region {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 2px 0;
+  }
+
+  .wordle-board {
+    --wordle-col: clamp(40px, 11.8vw, 56px);
+    --wordle-gap: 4px;
+    --wordle-history-h: clamp(33px, 4.4dvh, 46px);
+    --wordle-active-h: clamp(40px, 5.4dvh, 56px);
+  }
+
+  .wordle-divider {
+    margin: 5px 0;
+  }
+
+  .wordle-tile--history {
+    font-size: clamp(16px, 2.4dvh, 22px);
+  }
+
+  .wordle-tile--active {
+    font-size: clamp(20px, 3dvh, 28px);
+  }
+
+  .hangman-board {
+    min-height: 0;
+    gap: clamp(18px, 2.8dvh, 26px);
+  }
+
+  .hangman-slots {
+    width: min(100%, 380px);
+    max-width: calc(100% - 20px);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(5px, 1.8vw, 12px);
+  }
+
+  .hangman-slot {
+    height: clamp(50px, 7.2dvh, 64px);
+    padding-bottom: 6px;
+  }
+
+  .hangman-slot-char {
+    font-size: clamp(28px, 4.2dvh, 38px);
+    min-height: 30px;
+  }
+
+  .hangman-meta {
+    font-size: 13.5px;
+  }
+
+  .virtual-keyboard {
+    --kb-gap: 4px;
+    width: 100%;
+    max-width: 520px;
+    gap: 5px;
+  }
+
+  .kb-row {
+    gap: var(--kb-gap);
+  }
+
+  .kb-key {
+    height: clamp(42px, 5.5dvh, 48px);
+    padding: 0 2px;
+    border-radius: 5px;
+    font-size: clamp(14px, 4vw, 17px);
+  }
+
+  .kb-key:not(.kb-key--action) {
+    flex: 0 1 calc((100% - 9 * var(--kb-gap)) / 10);
+  }
+
+  .kb-key--action {
+    flex: 1 0 44px;
+    max-width: 84px;
+    padding: 0 3px;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+}
+
+@media (max-width: 820px) and (max-height: 740px) {
+  .app-shell {
+    grid-template-rows: clamp(148px, 27dvh, 200px) minmax(0, 1fr);
+  }
+
+  .game-column {
+    padding: 6px 6px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .game-inner {
+    gap: 6px;
+  }
+
+  .mode-tab {
+    min-height: 36px;
+    padding: 4px 6px;
+  }
+
+  .status-bar {
+    min-height: 40px;
+  }
+
+  .wordle-board {
+    --wordle-gap: 3px;
+    --wordle-history-h: clamp(29px, 4.4dvh, 36px);
+    --wordle-active-h: clamp(36px, 5.4dvh, 44px);
+  }
+
+  .wordle-divider {
+    margin: 4px 0;
+  }
+
+  .virtual-keyboard {
+    gap: 4px;
+  }
+
+  .kb-key {
+    height: 42px;
+  }
+}
+
+@media (max-width: 520px) {
+  .mode-tab {
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 4px 6px;
+    min-height: 38px;
+  }
+
+  .mode-tab-title {
+    font-size: 12.5px;
+  }
+
+  .mode-tab-meta {
+    font-size: 10.5px;
+  }
+
+  .status-sep,
+  .status-hint {
+    display: none;
   }
 }
 

@@ -1429,7 +1429,7 @@ export function NewtonStage({ stage }: NewtonStageProps) {
         </defs>
 
         <g ref={stageSceneRef} className="newton-scene">
-          <rect x="-320" y="-360" width="1080" height="860" fill="url(#orchardSkyGrad)" />
+          <rect x="-1400" y="-360" width="3240" height="860" fill="url(#orchardSkyGrad)" />
 
           <circle cx="362" cy="84" r="96" fill="url(#sunGlowGrad)" />
           <circle cx="362" cy="84" r="24" fill="#f8f1d4" opacity="0.68" />
@@ -1444,16 +1444,16 @@ export function NewtonStage({ stage }: NewtonStageProps) {
           </g>
 
           <path
-            d="M -320 432 Q 60 368 260 406 T 760 398 L 760 540 L -320 540 Z"
+            d="M -1400 416 Q -1100 372 -800 412 Q -510 464 -320 432 Q 60 368 260 406 T 760 398 T 1300 418 T 1840 402 L 1840 540 L -1400 540 Z"
             fill="#c9d5b8"
           />
           <path
-            d="M -320 456 Q 110 396 310 426 T 760 424 L 760 560 L -320 560 Z"
+            d="M -1400 430 Q -1130 394 -860 434 Q -535 486 -320 456 Q 110 396 310 426 T 760 424 T 1300 434 T 1840 424 L 1840 560 L -1400 560 Z"
             fill="#b3c59d"
           />
 
           <path
-            d="M -320 470 Q 95 432 285 450 T 760 456 L 760 1040 L -320 1040 Z"
+            d="M -1400 462 Q -1100 442 -840 466 Q -527 489 -320 470 Q 95 432 285 450 T 760 456 T 1300 458 T 1840 466 L 1840 1040 L -1400 1040 Z"
             fill="url(#meadowGrad)"
           />
 

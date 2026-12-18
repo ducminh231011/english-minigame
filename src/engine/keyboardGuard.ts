@@ -14,23 +14,30 @@ export interface PhysicalKeyInput {
 export type ParsedKeyCommand =
   | { readonly kind: 'letter'; readonly letter: string }
   | { readonly kind: 'backspace' }
+  | { readonly kind: 'clear' }
   | { readonly kind: 'enter' }
   | null;
 
 export function parsePhysicalKeyEvent(event: PhysicalKeyInput): ParsedKeyCommand {
   if (
-    event.repeat ||
     event.isComposing ||
     event.key === 'Process' ||
     event.keyCode === 229 ||
-    event.ctrlKey ||
-    event.altKey ||
-    event.metaKey
+    event.altKey
   ) {
     return null;
   }
   if (event.key === 'Backspace') {
+    if (event.ctrlKey || event.metaKey) {
+      return event.repeat ? null : { kind: 'clear' };
+    }
     return { kind: 'backspace' };
+  }
+  if (event.repeat || event.ctrlKey || event.metaKey) {
+    return null;
+  }
+  if (event.key === 'Escape') {
+    return { kind: 'clear' };
   }
   if (event.key === 'Enter') {
     return { kind: 'enter' };

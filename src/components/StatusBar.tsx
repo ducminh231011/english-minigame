@@ -36,7 +36,7 @@ export function StatusBar({ round, stage, enterReady, onNewRound }: StatusBarPro
           <span className="status-text">
             Attempt {Math.min(round.guesses.length + 1, stage.maxWrong)} of {stage.maxWrong}
             <span className="status-sep">·</span>
-            Type a 5-letter word and press Enter
+            <span className="status-hint">Type a 5-letter word and press Enter</span>
           </span>
         )}
 
@@ -44,7 +44,7 @@ export function StatusBar({ round, stage, enterReady, onNewRound }: StatusBarPro
           <span className="status-text">
             Misses {stage.wrongCount} of {stage.maxWrong}
             <span className="status-sep">·</span>
-            Press any letter A–Z to guess
+            <span className="status-hint">Press any letter A–Z to guess</span>
           </span>
         )}
 

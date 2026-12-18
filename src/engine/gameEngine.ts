@@ -94,6 +94,20 @@ function handleWordleBackspace(state: GameState, round: WordleRoundState): GameS
   };
 }
 
+function handleWordleClearInput(state: GameState, round: WordleRoundState): GameState {
+  if (round.currentInput.length === 0) {
+    return state;
+  }
+  return {
+    ...state,
+    round: {
+      ...round,
+      currentInput: '',
+      error: null
+    }
+  };
+}
+
 function handleWordleSubmit(
   state: GameState,
   round: WordleRoundState,
@@ -303,6 +317,12 @@ export function gameReducer(
         return state;
       }
       return handleWordleBackspace(state, state.round);
+    }
+    case 'CLEAR_INPUT': {
+      if (state.stage.outcome !== 'playing' || state.round.mode !== 'wordle') {
+        return state;
+      }
+      return handleWordleClearInput(state, state.round);
     }
     case 'SUBMIT_GUESS': {
       if (state.stage.outcome !== 'playing' || state.round.mode !== 'wordle') {

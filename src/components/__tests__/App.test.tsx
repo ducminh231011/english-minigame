@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import {
+  BACKSPACE_REPEAT_DELAY_MS,
+  BACKSPACE_REPEAT_INTERVAL_MS,
   DUPLICATE_PULSE_MS,
   END_ROUND_ENTER_GUARD_MS,
   KEY_PRESS_ANIMATION_MS
@@ -491,5 +493,152 @@ describe('App UI and NewtonStage integration', () => {
     expect(stage.element.querySelector('.newton-torso--hunched')).toBeNull();
     expect(stage.element.querySelector('.newton-book-pose--defensive')).toBeNull();
     expect(stage.element.querySelector('.newton-head-pose--critical')).toBeNull();
+  });
+
+  it('deletes multiple letters when holding physical Backspace while ignoring repeat on letters and Enter', () => {
+    render(<App initialMode="wordle" initialTarget="APPLE" />);
+
+    typeWord('CRANE');
+    const activeRow = screen.getByTestId('wordle-active-row');
+    expect(activeRow.textContent).toBe('CRANE');
+
+    pressKey('X', { repeat: true });
+    expect(activeRow.textContent).toBe('CRANE');
+
+    pressKey('Backspace');
+    pressKey('Backspace', { repeat: true });
+    pressKey('Backspace', { repeat: true });
+    expect(activeRow.textContent).toBe('CR');
+
+    pressKey('A', { repeat: true });
+    pressKey('N', { repeat: true });
+    expect(activeRow.textContent).toBe('CR');
+
+    pressKey('Enter', { repeat: true });
+    expect(getStageAttrs().eventSeq).toBe('0');
+    expect(screen.getByTestId('status-message').textContent).not.toContain('Not enough letters');
+  });
+
+  it('clears the full active Wordle row in one step with Ctrl+Backspace, Meta+Backspace, or Escape', () => {
+    render(<App initialMode="wordle" initialTarget="APPLE" />);
+    const activeRow = screen.getByTestId('wordle-active-row');
+
+    typeWord('CRANE');
+    expect(activeRow.textContent).toBe('CRANE');
+    pressKey('Backspace', { ctrlKey: true });
+    expect(activeRow.textContent).toBe('');
+
+    typeWord('SLATE');
+    expect(activeRow.textContent).toBe('SLATE');
+    pressKey('Backspace', { metaKey: true });
+    expect(activeRow.textContent).toBe('');
+
+    typeWord('APP');
+    pressKey('Enter');
+    expect(screen.getByTestId('status-message').textContent).toContain('Not enough letters');
+    pressKey('Escape');
+    expect(activeRow.textContent).toBe('');
+    expect(screen.getByTestId('status-message').textContent).not.toContain('Not enough letters');
+
+    typeWord('APPLE');
+    pressKey('Enter');
+    expect(getStageAttrs().outcome).toBe('win');
+    pressKey('Escape');
+    expect(getStageAttrs().outcome).toBe('win');
+  });
+
+  it('supports single-tap and press-and-hold auto-repeat on the virtual Backspace key with clean release and unmount cleanup', () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<App initialMode="wordle" initialTarget="APPLE" />);
+
+    const activeRow = screen.getByTestId('wordle-active-row');
+    const backspaceBtn = screen.getByTestId('key-BACKSPACE');
+
+    typeWord('CRANE');
+    expect(activeRow.textContent).toBe('CRANE');
+
+    fireEvent.pointerDown(backspaceBtn, { button: 0, pointerType: 'touch' });
+    expect(activeRow.textContent).toBe('CRAN');
+    fireEvent.pointerUp(backspaceBtn);
+    fireEvent.click(backspaceBtn);
+    expect(activeRow.textContent).toBe('CRAN');
+
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_DELAY_MS + BACKSPACE_REPEAT_INTERVAL_MS * 3);
+    });
+    expect(activeRow.textContent).toBe('CRAN');
+
+    fireEvent.keyDown(backspaceBtn, { key: ' ' });
+    fireEvent.click(backspaceBtn);
+    expect(activeRow.textContent).toBe('CRA');
+
+    pressKey('N');
+    pressKey('E');
+    expect(activeRow.textContent).toBe('CRANE');
+
+    fireEvent.pointerDown(backspaceBtn, { button: 0, pointerType: 'touch' });
+    expect(activeRow.textContent).toBe('CRAN');
+    expect(backspaceBtn.className).toContain('kb-key--pressed');
+
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_DELAY_MS - 10);
+    });
+    expect(activeRow.textContent).toBe('CRAN');
+
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    expect(activeRow.textContent).toBe('CRA');
+
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_INTERVAL_MS);
+    });
+    expect(activeRow.textContent).toBe('CR');
+
+    fireEvent.pointerUp(backspaceBtn);
+    fireEvent.click(backspaceBtn);
+    expect(backspaceBtn.className).not.toContain('kb-key--pressed');
+    expect(activeRow.textContent).toBe('CR');
+
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_INTERVAL_MS * 4);
+    });
+    expect(activeRow.textContent).toBe('CR');
+
+    typeWord('ANE');
+    expect(activeRow.textContent).toBe('CRANE');
+    fireEvent.pointerDown(backspaceBtn, { button: 0, pointerType: 'mouse' });
+    expect(activeRow.textContent).toBe('CRAN');
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_DELAY_MS + BACKSPACE_REPEAT_INTERVAL_MS * 10);
+    });
+    expect(activeRow.textContent).toBe('');
+    expect(backspaceBtn.className).not.toContain('kb-key--pressed');
+    fireEvent.pointerLeave(backspaceBtn);
+
+    typeWord('SLATE');
+    fireEvent.pointerDown(backspaceBtn, { button: 0, pointerType: 'touch' });
+    expect(activeRow.textContent).toBe('SLAT');
+    fireEvent.pointerCancel(backspaceBtn);
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_DELAY_MS + BACKSPACE_REPEAT_INTERVAL_MS * 3);
+    });
+    expect(activeRow.textContent).toBe('SLAT');
+
+    fireEvent.pointerDown(backspaceBtn, { button: 0, pointerType: 'touch' });
+    expect(activeRow.textContent).toBe('SLA');
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_DELAY_MS + BACKSPACE_REPEAT_INTERVAL_MS * 3);
+    });
+    expect(activeRow.textContent).toBe('SLA');
+
+    fireEvent.pointerDown(backspaceBtn, { button: 0, pointerType: 'touch' });
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(BACKSPACE_REPEAT_DELAY_MS + BACKSPACE_REPEAT_INTERVAL_MS * 3);
+    });
   });
 });

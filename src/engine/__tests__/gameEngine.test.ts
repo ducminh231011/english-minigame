@@ -195,17 +195,22 @@ describe('Keyboard input guard and end-of-round Enter lock', () => {
     metaKey: false
   };
 
-  it('ignores repeat, IME composition, and modifier key events', () => {
+  it('ignores repeat, IME composition, and modifier key events for letters and Enter', () => {
     expect(parsePhysicalKeyEvent({ ...baseEvent, repeat: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Enter', repeat: true })).toBeNull();
     expect(parsePhysicalKeyEvent({ ...baseEvent, isComposing: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace', isComposing: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Escape', isComposing: true })).toBeNull();
     expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Process' })).toBeNull();
     expect(parsePhysicalKeyEvent({ ...baseEvent, keyCode: 229 })).toBeNull();
     expect(parsePhysicalKeyEvent({ ...baseEvent, ctrlKey: true })).toBeNull();
     expect(parsePhysicalKeyEvent({ ...baseEvent, altKey: true })).toBeNull();
     expect(parsePhysicalKeyEvent({ ...baseEvent, metaKey: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace', altKey: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Escape', altKey: true })).toBeNull();
   });
 
-  it('parses letters, Backspace, and Enter cleanly', () => {
+  it('parses letters, Backspace (including repeat), row-clear shortcuts, and Enter cleanly', () => {
     expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'k' })).toEqual({
       kind: 'letter',
       letter: 'K'
@@ -217,10 +222,48 @@ describe('Keyboard input guard and end-of-round Enter lock', () => {
     expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace' })).toEqual({
       kind: 'backspace'
     });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace', repeat: true })).toEqual({
+      kind: 'backspace'
+    });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace', ctrlKey: true })).toEqual({
+      kind: 'clear'
+    });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace', metaKey: true })).toEqual({
+      kind: 'clear'
+    });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Escape' })).toEqual({
+      kind: 'clear'
+    });
+    expect(
+      parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace', ctrlKey: true, repeat: true })
+    ).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Escape', repeat: true })).toBeNull();
     expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Enter' })).toEqual({
       kind: 'enter'
     });
     expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Tab' })).toBeNull();
+  });
+
+  it('handles CLEAR_INPUT in Wordle only when playing and non-empty', () => {
+    const deps = { dictionaries: createDefaultDictionaries() };
+    let state = createInitialGameState(deps, { mode: 'wordle', targetOverride: 'APPLE' });
+    expect(gameReducer(state, { type: 'CLEAR_INPUT' }, deps)).toBe(state);
+
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'A', now: 10 }, deps);
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'P', now: 20 }, deps);
+    state = gameReducer(state, { type: 'SUBMIT_GUESS', now: 30 }, deps);
+    expect(state.round.mode).toBe('wordle');
+    if (state.round.mode === 'wordle') {
+      expect(state.round.error).not.toBeNull();
+    }
+
+    const cleared = gameReducer(state, { type: 'CLEAR_INPUT' }, deps);
+    expect(cleared.round.mode).toBe('wordle');
+    if (cleared.round.mode === 'wordle') {
+      expect(cleared.round.currentInput).toBe('');
+      expect(cleared.round.error).toBeNull();
+    }
+    expect(cleared.stage).toEqual(state.stage);
   });
 
   it('enforces 700ms guard on Enter after win or lose', () => {

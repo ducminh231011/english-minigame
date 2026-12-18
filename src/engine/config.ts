@@ -18,6 +18,10 @@ export const KEY_PRESS_ANIMATION_MS = 100;
 
 export const DUPLICATE_PULSE_MS = 320;
 
+export const BACKSPACE_REPEAT_DELAY_MS = 320;
+
+export const BACKSPACE_REPEAT_INTERVAL_MS = 75;
+
 export const KEY_STATE_PRIORITY: Readonly<Record<KeyState, number>> = {
   unused: 0,
   absent: 1,
