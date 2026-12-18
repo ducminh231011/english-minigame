@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest';
+import { END_ROUND_ENTER_GUARD_MS, MODE_CONFIG } from '../config';
+import { createDefaultDictionaries, pickNextWord } from '../dictionary';
+import { createInitialGameState, gameReducer } from '../gameEngine';
+import { canStartNewRoundViaEnter, parsePhysicalKeyEvent } from '../keyboardGuard';
+import { computeDamageRatio } from '../stage';
+
+function submitWord(
+  state: ReturnType<typeof createInitialGameState>,
+  word: string,
+  deps: { dictionaries: ReturnType<typeof createDefaultDictionaries> },
+  now: number
+) {
+  let next = state;
+  for (const ch of word) {
+    next = gameReducer(next, { type: 'INPUT_LETTER', letter: ch, now }, deps);
+  }
+  return gameReducer(next, { type: 'SUBMIT_GUESS', now }, deps);
+}
+
+describe('Stage contract transitions across both modes', () => {
+  it('tracks exact Wordle wrongCount, damageRatio, outcome, lastEvent, and monotonic eventSeq', () => {
+    const deps = { dictionaries: createDefaultDictionaries() };
+    let state = createInitialGameState(deps, { mode: 'wordle', targetOverride: 'APPLE' });
+
+    expect(state.stage).toEqual({
+      wrongCount: 0,
+      maxWrong: MODE_CONFIG.wordle.maxWrong,
+      damageRatio: 0,
+      outcome: 'playing',
+      lastEvent: 'reset',
+      eventSeq: 0
+    });
+
+    state = submitWord(state, 'CRANE', deps, 100);
+    expect(state.stage).toEqual({
+      wrongCount: 1,
+      maxWrong: 6,
+      damageRatio: 1 / 6,
+      outcome: 'playing',
+      lastEvent: 'wrong',
+      eventSeq: 1
+    });
+
+    state = submitWord(state, 'SLATE', deps, 200);
+    expect(state.stage).toEqual({
+      wrongCount: 2,
+      maxWrong: 6,
+      damageRatio: 2 / 6,
+      outcome: 'playing',
+      lastEvent: 'wrong',
+      eventSeq: 2
+    });
+
+    state = submitWord(state, 'APPLE', deps, 300);
+    expect(state.stage).toEqual({
+      wrongCount: 2,
+      maxWrong: 6,
+      damageRatio: 2 / 6,
+      outcome: 'win',
+      lastEvent: 'win',
+      eventSeq: 3
+    });
+
+    state = gameReducer(state, { type: 'NEW_ROUND', targetOverride: 'SHEEP' }, deps);
+    expect(state.stage).toEqual({
+      wrongCount: 0,
+      maxWrong: 6,
+      damageRatio: 0,
+      outcome: 'playing',
+      lastEvent: 'reset',
+      eventSeq: 4
+    });
+
+    const sixWrongs = ['CRANE', 'SLATE', 'ROAST', 'TRACE', 'PLANT', 'APPLE'];
+    for (let i = 0; i < sixWrongs.length; i += 1) {
+      state = submitWord(state, sixWrongs[i], deps, 400 + i * 50);
+    }
+    expect(state.stage).toEqual({
+      wrongCount: 6,
+      maxWrong: 6,
+      damageRatio: 1,
+      outcome: 'lose',
+      lastEvent: 'lose',
+      eventSeq: 10
+    });
+  });
+
+  it('tracks exact Hangman transitions and mode switches with incremented eventSeq', () => {
+    const deps = { dictionaries: createDefaultDictionaries() };
+    let state = createInitialGameState(deps, { mode: 'wordle', targetOverride: 'APPLE' });
+
+    state = submitWord(state, 'CRANE', deps, 100);
+    expect(state.stage.eventSeq).toBe(1);
+
+    state = gameReducer(
+      state,
+      { type: 'SWITCH_MODE', mode: 'hangman', targetOverride: 'BALANCE' },
+      deps
+    );
+    expect(state.mode).toBe('hangman');
+    expect(state.stage).toEqual({
+      wrongCount: 0,
+      maxWrong: MODE_CONFIG.hangman.maxWrong,
+      damageRatio: 0,
+      outcome: 'playing',
+      lastEvent: 'reset',
+      eventSeq: 2
+    });
+
+    const unchanged = gameReducer(state, { type: 'SWITCH_MODE', mode: 'hangman' }, deps);
+    expect(unchanged).toBe(state);
+
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'Z', now: 200 }, deps);
+    expect(state.stage).toEqual({
+      wrongCount: 1,
+      maxWrong: 8,
+      damageRatio: 1 / 8,
+      outcome: 'playing',
+      lastEvent: 'wrong',
+      eventSeq: 3
+    });
+
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'Q', now: 250 }, deps);
+    expect(state.stage).toEqual({
+      wrongCount: 2,
+      maxWrong: 8,
+      damageRatio: 2 / 8,
+      outcome: 'playing',
+      lastEvent: 'wrong',
+      eventSeq: 4
+    });
+
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'A', now: 300 }, deps);
+    expect(state.stage).toEqual({
+      wrongCount: 2,
+      maxWrong: 8,
+      damageRatio: 2 / 8,
+      outcome: 'playing',
+      lastEvent: 'correct',
+      eventSeq: 5
+    });
+
+    state = gameReducer(
+      state,
+      { type: 'SWITCH_MODE', mode: 'wordle', targetOverride: 'LEVEL' },
+      deps
+    );
+    expect(state.mode).toBe('wordle');
+    expect(state.stage).toEqual({
+      wrongCount: 0,
+      maxWrong: 6,
+      damageRatio: 0,
+      outcome: 'playing',
+      lastEvent: 'reset',
+      eventSeq: 6
+    });
+  });
+
+  it('clamps damageRatio strictly to 0..1', () => {
+    expect(computeDamageRatio(-2, 6)).toBe(0);
+    expect(computeDamageRatio(0, 6)).toBe(0);
+    expect(computeDamageRatio(3, 6)).toBe(0.5);
+    expect(computeDamageRatio(9, 6)).toBe(1);
+    expect(computeDamageRatio(2, 0)).toBe(0);
+  });
+
+  it('avoids immediately repeating the previous word on pickNextWord and NEW_ROUND', () => {
+    const words = ['APPLE', 'LEVEL'];
+    expect(pickNextWord(words, 'APPLE', () => 0)).toBe('LEVEL');
+    expect(pickNextWord(words, 'LEVEL', () => 0)).toBe('APPLE');
+
+    const deps = {
+      dictionaries: {
+        wordleTargets: ['APPLE', 'LEVEL'],
+        wordleAllowed: new Set(['APPLE', 'LEVEL']),
+        hangmanTargets: ['BALANCE', 'AIRPORT']
+      },
+      random: () => 0
+    };
+    const state1 = createInitialGameState(deps, { mode: 'wordle' });
+    const state2 = gameReducer(state1, { type: 'NEW_ROUND' }, deps);
+    expect(state1.round.target).toBe('APPLE');
+    expect(state2.round.target).toBe('LEVEL');
+  });
+});
+
+describe('Keyboard input guard and end-of-round Enter lock', () => {
+  const baseEvent = {
+    key: 'a',
+    repeat: false,
+    isComposing: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false
+  };
+
+  it('ignores repeat, IME composition, and modifier key events', () => {
+    expect(parsePhysicalKeyEvent({ ...baseEvent, repeat: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, isComposing: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Process' })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, keyCode: 229 })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, ctrlKey: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, altKey: true })).toBeNull();
+    expect(parsePhysicalKeyEvent({ ...baseEvent, metaKey: true })).toBeNull();
+  });
+
+  it('parses letters, Backspace, and Enter cleanly', () => {
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'k' })).toEqual({
+      kind: 'letter',
+      letter: 'K'
+    });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Z' })).toEqual({
+      kind: 'letter',
+      letter: 'Z'
+    });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Backspace' })).toEqual({
+      kind: 'backspace'
+    });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Enter' })).toEqual({
+      kind: 'enter'
+    });
+    expect(parsePhysicalKeyEvent({ ...baseEvent, key: 'Tab' })).toBeNull();
+  });
+
+  it('enforces 700ms guard on Enter after win or lose', () => {
+    expect(canStartNewRoundViaEnter('playing', null, 1000)).toBe(false);
+    expect(canStartNewRoundViaEnter('win', 1000, 1000)).toBe(false);
+    expect(
+      canStartNewRoundViaEnter('win', 1000, 1000 + END_ROUND_ENTER_GUARD_MS - 1)
+    ).toBe(false);
+    expect(
+      canStartNewRoundViaEnter('win', 1000, 1000 + END_ROUND_ENTER_GUARD_MS)
+    ).toBe(true);
+    expect(
+      canStartNewRoundViaEnter('lose', 1000, 1000 + END_ROUND_ENTER_GUARD_MS)
+    ).toBe(true);
+  });
+});
