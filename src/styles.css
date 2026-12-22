@@ -44,7 +44,7 @@ body,
 
 .app-shell {
   display: grid;
-  grid-template-columns: 45% 55%;
+  grid-template-columns: minmax(0, 1.5fr) minmax(440px, 1fr);
   height: 100dvh;
   width: 100%;
   overflow: hidden;
@@ -403,7 +403,7 @@ body,
   align-items: center;
   justify-content: center;
   background-color: var(--bg-paper);
-  padding: clamp(12px, 2.2vh, 26px) clamp(20px, 3vw, 36px);
+  padding: clamp(12px, 2.2vh, 26px) clamp(14px, 1.8vw, 24px);
 }
 
 .game-inner {
@@ -1032,7 +1032,7 @@ body,
 
 @media (max-height: 780px) {
   .game-column {
-    padding: 10px 22px;
+    padding: 10px 16px;
   }
 
   .game-inner {
