@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { HangmanBoard } from './components/HangmanBoard';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { NewtonStage } from './components/NewtonStage';
+import { SettingsPopover } from './components/SettingsPopover';
 import { StatusBar } from './components/StatusBar';
 import { VirtualKeyboard } from './components/VirtualKeyboard';
 import { WordleBoard } from './components/WordleBoard';
@@ -13,15 +14,28 @@ import {
 import { createDefaultDictionaries } from './engine/dictionary';
 import { createInitialGameState, gameReducer } from './engine/gameEngine';
 import { canStartNewRoundViaEnter, parsePhysicalKeyEvent } from './engine/keyboardGuard';
-import type { EngineDependencies, GameAction, GameMode, GameState } from './engine/types';
+import { loadWordTheme, saveWordTheme } from './engine/wordThemeStorage';
+import type {
+  EngineDependencies,
+  GameAction,
+  GameMode,
+  GameState,
+  WordTheme
+} from './engine/types';
 
 export interface AppProps {
   readonly initialMode?: GameMode;
+  readonly initialWordTheme?: WordTheme;
   readonly initialTarget?: string;
   readonly dictionaries?: EngineDependencies['dictionaries'];
 }
 
-export function App({ initialMode = 'wordle', initialTarget, dictionaries }: AppProps = {}) {
+export function App({
+  initialMode = 'wordle',
+  initialWordTheme,
+  initialTarget,
+  dictionaries
+}: AppProps = {}) {
   const deps = useMemo<EngineDependencies>(
     () => ({ dictionaries: dictionaries ?? createDefaultDictionaries() }),
     [dictionaries]
@@ -35,16 +49,21 @@ export function App({ initialMode = 'wordle', initialTarget, dictionaries }: App
   const [state, dispatch] = useReducer(reducer, deps, (engineDeps) =>
     createInitialGameState(engineDeps, {
       mode: initialMode,
+      wordTheme: initialWordTheme ?? loadWordTheme(),
       targetOverride: initialTarget
     })
   );
 
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const [pulsingKey, setPulsingKey] = useState<string | null>(null);
   const [enterReady, setEnterReady] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const isSettingsOpenRef = useRef(isSettingsOpen);
+  isSettingsOpenRef.current = isSettingsOpen;
 
   const pressTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
@@ -139,8 +158,29 @@ export function App({ initialMode = 'wordle', initialTarget, dictionaries }: App
     dispatch({ type: 'SWITCH_MODE', mode });
   }, []);
 
+  const handleToggleSettings = useCallback(() => {
+    setIsSettingsOpen((prev) => !prev);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setIsSettingsOpen(false);
+  }, []);
+
+  const handleChangeWordTheme = useCallback((wordTheme: WordTheme) => {
+    saveWordTheme(wordTheme);
+    dispatch({ type: 'SET_WORD_THEME', wordTheme });
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isSettingsOpenRef.current) {
+        if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229) {
+          event.preventDefault();
+          setIsSettingsOpen(false);
+        }
+        return;
+      }
+
       const command = parsePhysicalKeyEvent({
         key: event.key,
         repeat: event.repeat,
@@ -229,6 +269,14 @@ export function App({ initialMode = 'wordle', initialTarget, dictionaries }: App
       <aside className="stage-column" aria-label="Animation stage panel">
         <NewtonStage stage={state.stage} />
       </aside>
+
+      <SettingsPopover
+        wordTheme={state.wordTheme}
+        isOpen={isSettingsOpen}
+        onToggleOpen={handleToggleSettings}
+        onClose={handleCloseSettings}
+        onChangeWordTheme={handleChangeWordTheme}
+      />
 
       <main className="game-column" aria-label="Word game panel">
         <div className="game-inner">

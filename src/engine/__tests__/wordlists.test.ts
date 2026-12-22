@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { WORDS_5_ALLOWED, WORDS_5_TARGETS, WORDS_7_TARGETS } from '../../data/wordlists';
+import {
+  WORDS_5_ALLOWED,
+  WORDS_5_CHRISTMAS,
+  WORDS_5_TARGETS,
+  WORDS_7_CHRISTMAS,
+  WORDS_7_TARGETS
+} from '../../data/wordlists';
+import { ALLOWED_5_SET } from '../dictionary';
 
 const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
 const ALLOWED_SINGULAR_S_ENDINGS = new Set(['PERHAPS', 'SPECIES']);
@@ -319,6 +326,44 @@ describe('Wordlist dataset invariants', () => {
     ];
     for (const word of excluded7Targets) {
       expect(target7Set.has(word), `excluded 7-letter target ${word}`).toBe(false);
+    }
+  });
+
+  it('provides a curated sorted 5-letter Christmas target pool that is a subset of ALLOWED_5_SET', () => {
+    expect(WORDS_5_CHRISTMAS.length).toBeGreaterThanOrEqual(50);
+    expect(WORDS_5_CHRISTMAS.length).toBeLessThanOrEqual(75);
+    expect(WORDS_5_CHRISTMAS).toEqual([...WORDS_5_CHRISTMAS].sort());
+    const unique = new Set(WORDS_5_CHRISTMAS);
+    expect(unique.size).toBe(WORDS_5_CHRISTMAS.length);
+
+    for (const word of WORDS_5_CHRISTMAS) {
+      expect(word).toMatch(/^[A-Z]{5}$/);
+      expect(ALLOWED_5_SET.has(word), `missing Christmas target in ALLOWED_5_SET ${word}`).toBe(true);
+    }
+
+    for (const iconic of ['ANGEL', 'BELLS', 'CAROL', 'CLAUS', 'HOLLY', 'MERRY', 'SANTA', 'SNOWY']) {
+      expect(unique.has(iconic), `iconic 5-letter Noel target ${iconic}`).toBe(true);
+    }
+  });
+
+  it('provides a curated sorted 7-letter Christmas target pool with 5-7 unique letters and at least 1 distinct vowel', () => {
+    expect(WORDS_7_CHRISTMAS.length).toBeGreaterThanOrEqual(45);
+    expect(WORDS_7_CHRISTMAS.length).toBeLessThanOrEqual(70);
+    expect(WORDS_7_CHRISTMAS).toEqual([...WORDS_7_CHRISTMAS].sort());
+    const unique = new Set(WORDS_7_CHRISTMAS);
+    expect(unique.size).toBe(WORDS_7_CHRISTMAS.length);
+
+    for (const word of WORDS_7_CHRISTMAS) {
+      expect(word).toMatch(/^[A-Z]{7}$/);
+      const uniqueChars = new Set(Array.from(word));
+      expect(uniqueChars.size, `${word} unique count`).toBeGreaterThanOrEqual(5);
+      expect(uniqueChars.size, `${word} unique count`).toBeLessThanOrEqual(7);
+      const distinctVowels = Array.from(uniqueChars).filter((c) => VOWELS.has(c)).length;
+      expect(distinctVowels, `${word} distinct vowel count`).toBeGreaterThanOrEqual(1);
+    }
+
+    for (const iconic of ['HOLIDAY', 'CHIMNEY', 'PRESENT', 'GARLAND', 'MIRACLE', 'POPCORN', 'SNOWMAN']) {
+      expect(unique.has(iconic), `iconic 7-letter Noel target ${iconic}`).toBe(true);
     }
   });
 });

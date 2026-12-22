@@ -14,6 +14,8 @@ export const MODE_CONFIG: ModeConfigMap = {
 
 export const END_ROUND_ENTER_GUARD_MS = 700;
 
+export const WORD_THEME_STORAGE_KEY = 'english-minigame.wordTheme';
+
 export const KEY_PRESS_ANIMATION_MS = 100;
 
 export const DUPLICATE_PULSE_MS = 320;

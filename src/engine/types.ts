@@ -1,5 +1,9 @@
 export type GameMode = 'wordle' | 'hangman';
 
+export type WordTheme = 'all' | 'noel';
+
+export type TargetPoolKey = `${GameMode}:${WordTheme}`;
+
 export type GameOutcome = 'playing' | 'win' | 'lose';
 
 export type StageEvent = 'reset' | 'correct' | 'wrong' | 'win' | 'lose';
@@ -67,9 +71,11 @@ export type ActiveRound = WordleRoundState | HangmanRoundState;
 
 export interface GameState {
   readonly mode: GameMode;
+  readonly wordTheme: WordTheme;
   readonly stage: StageState;
   readonly round: ActiveRound;
   readonly lastTargetByMode: Readonly<Record<GameMode, string | null>>;
+  readonly seenTargetsByPool: Readonly<Record<TargetPoolKey, readonly string[]>>;
   readonly roundEndedAt: number | null;
 }
 
@@ -80,6 +86,11 @@ export type GameAction =
   | { readonly type: 'SUBMIT_GUESS'; readonly now?: number }
   | { readonly type: 'NEW_ROUND'; readonly targetOverride?: string }
   | { readonly type: 'SWITCH_MODE'; readonly mode: GameMode; readonly targetOverride?: string }
+  | {
+      readonly type: 'SET_WORD_THEME';
+      readonly wordTheme: WordTheme;
+      readonly targetOverride?: string;
+    }
   | { readonly type: 'CLEAR_WORDLE_ERROR' };
 
 export interface WordleModeConfig {
@@ -102,6 +113,8 @@ export interface EngineDictionaries {
   readonly wordleTargets: readonly string[];
   readonly wordleAllowed: ReadonlySet<string>;
   readonly hangmanTargets: readonly string[];
+  readonly wordleNoelTargets?: readonly string[];
+  readonly hangmanNoelTargets?: readonly string[];
 }
 
 export interface EngineDependencies {

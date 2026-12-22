@@ -1,5 +1,5 @@
 import { MODE_CONFIG } from './config';
-import { pickNextWord } from './dictionary';
+import { getTargetPool, getTargetPoolKey, pickNextCycledWord } from './dictionary';
 import { createHangmanRound, isHangmanSolved } from './hangman';
 import { createStageState } from './stage';
 import { createWordleRound, evaluateWordleGuess, mergeWordleKeyboard } from './wordle';
@@ -10,27 +10,59 @@ import type {
   GameMode,
   GameState,
   HangmanRoundState,
-  WordleRoundState
+  TargetPoolKey,
+  WordleRoundState,
+  WordTheme
 } from './types';
 
 export interface InitialGameOptions {
   readonly mode?: GameMode;
+  readonly wordTheme?: WordTheme;
   readonly targetOverride?: string;
   readonly initialEventSeq?: number;
 }
 
-function selectTargetForMode(
+const EMPTY_SEEN_POOLS: Readonly<Record<TargetPoolKey, readonly string[]>> = {
+  'wordle:all': [],
+  'wordle:noel': [],
+  'hangman:all': [],
+  'hangman:noel': []
+};
+
+function selectTargetForPool(
   mode: GameMode,
+  wordTheme: WordTheme,
   previousTarget: string | null,
+  seenTargetsByPool: Readonly<Record<TargetPoolKey, readonly string[]>>,
   deps: EngineDependencies,
   targetOverride?: string
-): string {
+): {
+  readonly target: string;
+  readonly nextSeenByPool: Readonly<Record<TargetPoolKey, readonly string[]>>;
+} {
+  const poolKey = getTargetPoolKey(mode, wordTheme);
+  const pool = getTargetPool(deps.dictionaries, mode, wordTheme);
+  const seenInPool = seenTargetsByPool[poolKey];
+
   if (targetOverride !== undefined) {
-    return targetOverride.toUpperCase();
+    const target = targetOverride.toUpperCase();
+    const shouldTrack = pool.includes(target) && !seenInPool.includes(target);
+    return {
+      target,
+      nextSeenByPool: shouldTrack
+        ? { ...seenTargetsByPool, [poolKey]: [...seenInPool, target] }
+        : seenTargetsByPool
+    };
   }
-  const pool =
-    mode === 'wordle' ? deps.dictionaries.wordleTargets : deps.dictionaries.hangmanTargets;
-  return pickNextWord(pool, previousTarget, deps.random);
+
+  const { target, nextSeen } = pickNextCycledWord(pool, seenInPool, previousTarget, deps.random);
+  return {
+    target,
+    nextSeenByPool: {
+      ...seenTargetsByPool,
+      [poolKey]: nextSeen
+    }
+  };
 }
 
 function createRoundForMode(mode: GameMode, target: string): ActiveRound {
@@ -42,10 +74,19 @@ export function createInitialGameState(
   options: InitialGameOptions = {}
 ): GameState {
   const mode: GameMode = options.mode ?? 'wordle';
-  const target = selectTargetForMode(mode, null, deps, options.targetOverride);
+  const wordTheme: WordTheme = options.wordTheme ?? 'all';
+  const { target, nextSeenByPool } = selectTargetForPool(
+    mode,
+    wordTheme,
+    null,
+    EMPTY_SEEN_POOLS,
+    deps,
+    options.targetOverride
+  );
   const maxWrong = MODE_CONFIG[mode].maxWrong;
   return {
     mode,
+    wordTheme,
     stage: createStageState({
       wrongCount: 0,
       maxWrong,
@@ -58,6 +99,7 @@ export function createInitialGameState(
       wordle: mode === 'wordle' ? target : null,
       hangman: mode === 'hangman' ? target : null
     },
+    seenTargetsByPool: nextSeenByPool,
     roundEndedAt: null
   };
 }
@@ -266,17 +308,21 @@ function handleHangmanLetter(
 function startFreshRound(
   state: GameState,
   mode: GameMode,
+  wordTheme: WordTheme,
   deps: EngineDependencies,
   targetOverride?: string
 ): GameState {
-  const target = selectTargetForMode(
+  const { target, nextSeenByPool } = selectTargetForPool(
     mode,
+    wordTheme,
     state.lastTargetByMode[mode],
+    state.seenTargetsByPool,
     deps,
     targetOverride
   );
   return {
     mode,
+    wordTheme,
     stage: createStageState({
       wrongCount: 0,
       maxWrong: MODE_CONFIG[mode].maxWrong,
@@ -289,6 +335,7 @@ function startFreshRound(
       ...state.lastTargetByMode,
       [mode]: target
     },
+    seenTargetsByPool: nextSeenByPool,
     roundEndedAt: null
   };
 }
@@ -331,13 +378,19 @@ export function gameReducer(
       return handleWordleSubmit(state, state.round, deps, action.now ?? Date.now());
     }
     case 'NEW_ROUND': {
-      return startFreshRound(state, state.mode, deps, action.targetOverride);
+      return startFreshRound(state, state.mode, state.wordTheme, deps, action.targetOverride);
     }
     case 'SWITCH_MODE': {
       if (action.mode === state.mode) {
         return state;
       }
-      return startFreshRound(state, action.mode, deps, action.targetOverride);
+      return startFreshRound(state, action.mode, state.wordTheme, deps, action.targetOverride);
+    }
+    case 'SET_WORD_THEME': {
+      if (action.wordTheme === state.wordTheme) {
+        return state;
+      }
+      return startFreshRound(state, state.mode, action.wordTheme, deps, action.targetOverride);
     }
     case 'CLEAR_WORDLE_ERROR': {
       if (state.round.mode !== 'wordle' || state.round.error === null) {
