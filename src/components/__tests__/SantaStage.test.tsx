@@ -138,7 +138,7 @@ describe('SantaStage', () => {
     );
 
     act(() => {
-      vi.advanceTimersByTime(1100);
+      vi.advanceTimersByTime(1350);
     });
     expect(stageEl.getAttribute('data-santa-pose')).toBe('idle');
     expect(screen.getByTestId('santa-dropped-gift-1').getAttribute('data-gift-state')).toBe(

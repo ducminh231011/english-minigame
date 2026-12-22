@@ -46,11 +46,10 @@ interface ActiveDropSpec {
   readonly startX: number;
   readonly startY: number;
   readonly startRot: number;
-  readonly ctrlX: number;
   readonly endX: number;
   readonly endY: number;
   readonly endRot: number;
-  readonly arcLift: number;
+  readonly apexRise: number;
   readonly spinDeg: number;
 }
 
@@ -62,9 +61,9 @@ const FORMATION_ORIGIN_Y = 224;
 const FORMATION_SCALE = 0.91;
 const SLEIGH_DROP_ORIGIN_X = 84;
 const SLEIGH_DROP_ORIGIN_Y = 212;
-const DROP_FLIGHT_MS = 620;
-const DROP_BOUNCE_MS = 210;
-const DROP_STAGGER_MS = 105;
+const DROP_FLIGHT_MS = 980;
+const DROP_BOUNCE_MS = 130;
+const DROP_STAGGER_MS = 110;
 const OOPS_POSE_MS = 520;
 
 let santaAudioContext: AudioContext | null = null;
@@ -295,18 +294,18 @@ const GIFT_PALETTES: readonly GiftPalette[] = [
 ];
 
 const GROUND_SLOTS: readonly GiftSlot[] = [
-  { x: 76, y: 518, rot: -10 },
-  { x: 52, y: 534, rot: 9 },
-  { x: 88, y: 544, rot: -13 },
-  { x: 34, y: 514, rot: 11 },
-  { x: 64, y: 556, rot: -8 },
-  { x: 44, y: 496, rot: 12 },
-  { x: 26, y: 540, rot: -11 },
-  { x: 92, y: 502, rot: 7 },
-  { x: 40, y: 558, rot: -9 },
-  { x: 72, y: 494, rot: 12 },
-  { x: 22, y: 500, rot: 8 },
-  { x: 82, y: 562, rot: -12 }
+  { x: 26, y: 518, rot: -10 },
+  { x: -2, y: 534, rot: 9 },
+  { x: 38, y: 546, rot: -13 },
+  { x: -22, y: 514, rot: 11 },
+  { x: 10, y: 556, rot: -8 },
+  { x: -10, y: 496, rot: 12 },
+  { x: -32, y: 540, rot: -11 },
+  { x: 42, y: 502, rot: 7 },
+  { x: -14, y: 558, rot: -9 },
+  { x: 18, y: 494, rot: 12 },
+  { x: -35, y: 500, rot: 8 },
+  { x: 30, y: 562, rot: -12 }
 ];
 
 const SACK_DEPTH_SLOTS: readonly SackSlot[] = [
@@ -459,7 +458,7 @@ function getGroundSlot(index: number): GiftSlot {
   const col = index % 4;
   const row = Math.floor(index / 4) % 3;
   return {
-    x: 24 + col * 22 + (row % 2) * 8,
+    x: -34 + col * 24 + (row % 2) * 8,
     y: 496 + row * 28,
     rot: ((index * 17) % 24) - 12
   };
@@ -1191,22 +1190,13 @@ export function SantaStage({ stage }: SantaStageProps) {
 
       if (localElapsed <= DROP_FLIGHT_MS) {
         const u = localElapsed / DROP_FLIGHT_MS;
-        const oneMinusU = 1 - u;
-        const x =
-          oneMinusU * oneMinusU * spec.startX +
-          2 * oneMinusU * u * spec.ctrlX +
-          u * u * spec.endX;
-        const apexY = spec.startY - spec.arcLift;
-        const apexU = 0.28;
-        let y: number;
-        if (u < apexU) {
-          const riseU = u / apexU;
-          const easeOutRise = 1 - (1 - riseU) * (1 - riseU);
-          y = spec.startY - spec.arcLift * easeOutRise;
-        } else {
-          const fallU = (u - apexU) / (1 - apexU);
-          y = apexY + (spec.endY - apexY) * fallU * fallU;
-        }
+        const apexY = spec.startY - spec.apexRise;
+        const fallH = spec.endY - apexY;
+        const sumSqrt = Math.sqrt(spec.apexRise) + Math.sqrt(fallH);
+        const vy0 = -2 * Math.sqrt(spec.apexRise) * sumSqrt;
+        const halfG = sumSqrt * sumSqrt;
+        const y = spec.startY + vy0 * u + halfG * u * u;
+        const x = spec.startX + (spec.endX - spec.startX) * (1 - Math.pow(1 - u, 1.75));
         const rot = spec.startRot + spec.spinDeg * u;
         const scale = 0.76 + 0.24 * Math.min(1, u * 1.35);
         const approach = u > 0.58 ? (u - 0.58) / 0.42 : 0;
@@ -1233,7 +1223,7 @@ export function SantaStage({ stage }: SantaStageProps) {
       const bounceElapsed = localElapsed - DROP_FLIGHT_MS;
       if (bounceElapsed < DROP_BOUNCE_MS) {
         const b = bounceElapsed / DROP_BOUNCE_MS;
-        const bounceH = 13 * Math.sin(b * Math.PI) * (1 - b * 0.42);
+        const bounceH = 10 * Math.sin(b * Math.PI) * (1 - b * 0.38);
         const impactSquash = b < 0.26 ? 1 - b / 0.26 : 0;
         const sx = 1 + 0.14 * impactSquash;
         const sy = 1 - 0.14 * impactSquash;
@@ -1290,20 +1280,18 @@ export function SantaStage({ stage }: SantaStageProps) {
         const sackSlot = getSackSlot(giftIndex, currentTotal);
         const groundSlot = getGroundSlot(giftIndex);
         const startX = SLEIGH_DROP_ORIGIN_X + sackSlot.x * 0.35;
-        const clampedEndX = Math.min(groundSlot.x, startX + 10);
-        const ctrlX = Math.min(startX, clampedEndX) - (26 + batchIndex * 14);
+        const clampedEndX = Math.min(groundSlot.x, startX - 36);
         return {
           index: giftIndex,
           delayMs: batchIndex * DROP_STAGGER_MS,
           startX,
           startY: SLEIGH_DROP_ORIGIN_Y + (sackSlot.y + 42) * 0.35,
           startRot: sackSlot.rot,
-          ctrlX,
           endX: clampedEndX,
           endY: groundSlot.y,
           endRot: groundSlot.rot,
-          arcLift: 42 + (giftIndex % 2) * 6 + batchIndex * 8,
-          spinDeg: (batchIndex % 2 === 0 ? -1 : 1) * (290 + (giftIndex % 3) * 60)
+          apexRise: 60 + (giftIndex % 3) * 6 + batchIndex * 6,
+          spinDeg: (batchIndex % 2 === 0 ? -1 : 1) * (310 + (giftIndex % 3) * 60)
         };
       });
 
