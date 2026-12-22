@@ -1,26 +1,32 @@
 import { useEffect, useId, useRef } from 'react';
-import type { WordTheme } from '../engine/types';
+import type { StageTheme, WordTheme } from '../engine/types';
 
 export interface SettingsPopoverProps {
   readonly wordTheme: WordTheme;
+  readonly stageTheme: StageTheme;
   readonly isOpen: boolean;
   readonly onToggleOpen: () => void;
   readonly onClose: () => void;
   readonly onChangeWordTheme: (theme: WordTheme) => void;
+  readonly onChangeStageTheme: (theme: StageTheme) => void;
 }
 
 export function SettingsPopover({
   wordTheme,
+  stageTheme,
   isOpen,
   onToggleOpen,
   onClose,
-  onChangeWordTheme
+  onChangeWordTheme,
+  onChangeStageTheme
 }: SettingsPopoverProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const dialogId = useId();
   const titleId = useId();
   const switchLabelId = useId();
   const switchDescId = useId();
+  const stageLabelId = useId();
+  const stageDescId = useId();
 
   const isNoel = wordTheme === 'noel';
 
@@ -150,7 +156,7 @@ export function SettingsPopover({
                   Christmas / Noel Words Only
                 </span>
                 <p id={switchDescId} className="settings-option-help">
-                  Limits secret answers to Christmas &amp; winter-holiday words. Wordle still accepts normal English guesses.
+                  Christmas/holiday words in Wordle (4–6 letters) and Christmas words &amp; phrases in Hangman. Normal English guesses still count.
                 </p>
               </div>
 
@@ -170,6 +176,67 @@ export function SettingsPopover({
               >
                 <span className="settings-switch-thumb" aria-hidden="true" />
               </button>
+            </div>
+
+            <div className="settings-divider" aria-hidden="true" />
+
+            <div className="settings-option-stack">
+              <span id={stageLabelId} className="settings-option-label">
+                Scene / Stage
+              </span>
+
+              <div
+                className="settings-segmented"
+                role="radiogroup"
+                aria-labelledby={stageLabelId}
+                aria-describedby={stageDescId}
+                data-testid="stage-theme-radiogroup"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={stageTheme === 'newton'}
+                  data-testid="stage-option-newton"
+                  className={`settings-segment-btn${stageTheme === 'newton' ? ' settings-segment-btn--active' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      onChangeStageTheme('santa');
+                    }
+                  }}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onChangeStageTheme('newton');
+                  }}
+                >
+                  Newton
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={stageTheme === 'santa'}
+                  data-testid="stage-option-santa"
+                  className={`settings-segment-btn${stageTheme === 'santa' ? ' settings-segment-btn--active' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      onChangeStageTheme('newton');
+                    }
+                  }}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onChangeStageTheme('santa');
+                  }}
+                >
+                  Santa
+                </button>
+              </div>
+
+              <p id={stageDescId} className="settings-option-help">
+                Changes the stage animation only. Does not reset your round or change the word pool.
+              </p>
             </div>
           </div>
         )}

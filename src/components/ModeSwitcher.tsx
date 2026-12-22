@@ -1,13 +1,20 @@
-import type { GameMode } from '../engine/types';
+import type { GameMode, WordTheme } from '../engine/types';
 
 export interface ModeSwitcherProps {
   readonly mode: GameMode;
+  readonly wordTheme?: WordTheme;
   readonly onSelectMode: (mode: GameMode) => void;
 }
 
-export function ModeSwitcher({ mode, onSelectMode }: ModeSwitcherProps) {
+export function ModeSwitcher({
+  mode,
+  wordTheme = 'all',
+  onSelectMode
+}: ModeSwitcherProps) {
+  const isNoel = wordTheme === 'noel';
+
   return (
-    <nav className="mode-switcher" aria-label="Game mode">
+    <nav className="mode-switcher" aria-label="Game mode" data-word-theme={wordTheme}>
       <button
         type="button"
         className={`mode-tab${mode === 'wordle' ? ' mode-tab--active' : ''}`}
@@ -19,7 +26,9 @@ export function ModeSwitcher({ mode, onSelectMode }: ModeSwitcherProps) {
           onSelectMode('wordle');
         }}
       >
-        <span className="mode-tab-title">5-Letter Wordle</span>
+        <span className="mode-tab-title">
+          {isNoel ? 'Wordle · 4–6 letters' : '5-Letter Wordle'}
+        </span>
         <span className="mode-tab-meta">6 tries</span>
       </button>
       <button
@@ -33,7 +42,9 @@ export function ModeSwitcher({ mode, onSelectMode }: ModeSwitcherProps) {
           onSelectMode('hangman');
         }}
       >
-        <span className="mode-tab-title">7-Letter Hangman</span>
+        <span className="mode-tab-title">
+          {isNoel ? 'Hangman · Words & phrases' : '7-Letter Hangman'}
+        </span>
         <span className="mode-tab-meta">8 misses</span>
       </button>
     </nav>

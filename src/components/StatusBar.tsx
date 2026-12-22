@@ -9,6 +9,7 @@ export interface StatusBarProps {
 
 export function StatusBar({ round, stage, enterReady, onNewRound }: StatusBarProps) {
   const isRoundOver = stage.outcome !== 'playing';
+  const isPhrase = round.target.includes(' ');
   const wordleError = round.mode === 'wordle' ? round.error : null;
 
   let tone: 'neutral' | 'error' | 'win' | 'lose' = 'neutral';
@@ -36,7 +37,9 @@ export function StatusBar({ round, stage, enterReady, onNewRound }: StatusBarPro
           <span className="status-text">
             Attempt {Math.min(round.guesses.length + 1, stage.maxWrong)} of {stage.maxWrong}
             <span className="status-sep">·</span>
-            <span className="status-hint">Type a 5-letter word and press Enter</span>
+            <span className="status-hint">
+              Type a {round.target.length}-letter word and press Enter
+            </span>
           </span>
         )}
 
@@ -61,9 +64,14 @@ export function StatusBar({ round, stage, enterReady, onNewRound }: StatusBarPro
         )}
 
         {stage.outcome === 'lose' && (
-          <span className="status-text status-text--lose">
-            Out of tries — Word:{' '}
-            <strong className="status-answer" data-testid="revealed-answer">
+          <span
+            className={`status-text status-text--lose${isPhrase ? ' status-text--lose-phrase' : ''}`}
+          >
+            <span>Out of tries — {isPhrase ? 'Phrase:' : 'Word:'} </span>
+            <strong
+              className={`status-answer${isPhrase ? ' status-answer--phrase' : ''}`}
+              data-testid="revealed-answer"
+            >
               {round.target}
             </strong>
           </span>

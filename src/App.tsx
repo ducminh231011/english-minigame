@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { HangmanBoard } from './components/HangmanBoard';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { NewtonStage } from './components/NewtonStage';
+import { SantaStage } from './components/SantaStage';
 import { SettingsPopover } from './components/SettingsPopover';
 import { StatusBar } from './components/StatusBar';
 import { VirtualKeyboard } from './components/VirtualKeyboard';
@@ -14,18 +15,21 @@ import {
 import { createDefaultDictionaries } from './engine/dictionary';
 import { createInitialGameState, gameReducer } from './engine/gameEngine';
 import { canStartNewRoundViaEnter, parsePhysicalKeyEvent } from './engine/keyboardGuard';
+import { loadStageTheme, saveStageTheme } from './engine/stageThemeStorage';
 import { loadWordTheme, saveWordTheme } from './engine/wordThemeStorage';
 import type {
   EngineDependencies,
   GameAction,
   GameMode,
   GameState,
+  StageTheme,
   WordTheme
 } from './engine/types';
 
 export interface AppProps {
   readonly initialMode?: GameMode;
   readonly initialWordTheme?: WordTheme;
+  readonly initialStageTheme?: StageTheme;
   readonly initialTarget?: string;
   readonly dictionaries?: EngineDependencies['dictionaries'];
 }
@@ -33,6 +37,7 @@ export interface AppProps {
 export function App({
   initialMode = 'wordle',
   initialWordTheme,
+  initialStageTheme,
   initialTarget,
   dictionaries
 }: AppProps = {}) {
@@ -54,6 +59,9 @@ export function App({
     })
   );
 
+  const [stageTheme, setStageTheme] = useState<StageTheme>(
+    () => initialStageTheme ?? loadStageTheme()
+  );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const [pulsingKey, setPulsingKey] = useState<string | null>(null);
@@ -171,6 +179,11 @@ export function App({
     dispatch({ type: 'SET_WORD_THEME', wordTheme });
   }, []);
 
+  const handleChangeStageTheme = useCallback((nextStageTheme: StageTheme) => {
+    saveStageTheme(nextStageTheme);
+    setStageTheme(nextStageTheme);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isSettingsOpenRef.current) {
@@ -267,20 +280,30 @@ export function App({
   return (
     <div className="app-shell">
       <aside className="stage-column" aria-label="Animation stage panel">
-        <NewtonStage stage={state.stage} />
+        {stageTheme === 'santa' ? (
+          <SantaStage stage={state.stage} />
+        ) : (
+          <NewtonStage stage={state.stage} />
+        )}
       </aside>
 
       <SettingsPopover
         wordTheme={state.wordTheme}
+        stageTheme={stageTheme}
         isOpen={isSettingsOpen}
         onToggleOpen={handleToggleSettings}
         onClose={handleCloseSettings}
         onChangeWordTheme={handleChangeWordTheme}
+        onChangeStageTheme={handleChangeStageTheme}
       />
 
       <main className="game-column" aria-label="Word game panel">
         <div className="game-inner">
-          <ModeSwitcher mode={state.mode} onSelectMode={handleSelectMode} />
+          <ModeSwitcher
+            mode={state.mode}
+            wordTheme={state.wordTheme}
+            onSelectMode={handleSelectMode}
+          />
 
           <StatusBar
             round={state.round}

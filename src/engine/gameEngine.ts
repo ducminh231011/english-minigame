@@ -1,5 +1,10 @@
 import { MODE_CONFIG } from './config';
-import { getTargetPool, getTargetPoolKey, pickNextCycledWord } from './dictionary';
+import {
+  getTargetPool,
+  getTargetPoolKey,
+  isAllowedWordleGuess,
+  pickNextCycledWord
+} from './dictionary';
 import { createHangmanRound, isHangmanSolved } from './hangman';
 import { createStageState } from './stage';
 import { createWordleRound, evaluateWordleGuess, mergeWordleKeyboard } from './wordle';
@@ -109,7 +114,7 @@ function handleWordleLetter(
   round: WordleRoundState,
   letter: string
 ): GameState {
-  if (round.currentInput.length >= MODE_CONFIG.wordle.wordLength) {
+  if (round.currentInput.length >= round.target.length) {
     return state;
   }
   return {
@@ -157,7 +162,8 @@ function handleWordleSubmit(
   now: number
 ): GameState {
   const guess = round.currentInput;
-  if (guess.length < MODE_CONFIG.wordle.wordLength) {
+  const targetLength = round.target.length;
+  if (guess.length < targetLength) {
     const nextErrorSeq = round.errorSeq + 1;
     return {
       ...state,
@@ -173,7 +179,7 @@ function handleWordleSubmit(
     };
   }
 
-  if (!deps.dictionaries.wordleAllowed.has(guess)) {
+  if (!isAllowedWordleGuess(deps.dictionaries, guess, targetLength)) {
     const nextErrorSeq = round.errorSeq + 1;
     return {
       ...state,

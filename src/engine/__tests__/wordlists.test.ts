@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  WORDS_4_ALLOWED,
   WORDS_5_ALLOWED,
-  WORDS_5_CHRISTMAS,
   WORDS_5_TARGETS,
-  WORDS_7_CHRISTMAS,
-  WORDS_7_TARGETS
+  WORDS_6_ALLOWED,
+  WORDS_7_TARGETS,
+  WORDS_HANGMAN_CHRISTMAS,
+  WORDS_WORDLE_CHRISTMAS
 } from '../../data/wordlists';
-import { ALLOWED_5_SET } from '../dictionary';
+import {
+  ALLOWED_4_SET,
+  ALLOWED_5_SET,
+  ALLOWED_6_SET,
+  getAllowedWordleSet
+} from '../dictionary';
 
 const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
 const ALLOWED_SINGULAR_S_ENDINGS = new Set(['PERHAPS', 'SPECIES']);
@@ -329,41 +336,184 @@ describe('Wordlist dataset invariants', () => {
     }
   });
 
-  it('provides a curated sorted 5-letter Christmas target pool that is a subset of ALLOWED_5_SET', () => {
-    expect(WORDS_5_CHRISTMAS.length).toBeGreaterThanOrEqual(50);
-    expect(WORDS_5_CHRISTMAS.length).toBeLessThanOrEqual(75);
-    expect(WORDS_5_CHRISTMAS).toEqual([...WORDS_5_CHRISTMAS].sort());
-    const unique = new Set(WORDS_5_CHRISTMAS);
-    expect(unique.size).toBe(WORDS_5_CHRISTMAS.length);
+  it('provides clean sorted 4-letter and 6-letter allowed Wordle guess pools excluding proper-noun-only, Roman numerals, abbreviations, and slurs', () => {
+    const allowed4Set = new Set(WORDS_4_ALLOWED);
+    const allowed6Set = new Set(WORDS_6_ALLOWED);
 
-    for (const word of WORDS_5_CHRISTMAS) {
-      expect(word).toMatch(/^[A-Z]{5}$/);
-      expect(ALLOWED_5_SET.has(word), `missing Christmas target in ALLOWED_5_SET ${word}`).toBe(true);
+    expect(WORDS_4_ALLOWED.length).toBeGreaterThanOrEqual(2000);
+    expect(WORDS_4_ALLOWED).toEqual([...WORDS_4_ALLOWED].sort());
+    expect(allowed4Set.size).toBe(WORDS_4_ALLOWED.length);
+    for (const word of WORDS_4_ALLOWED) {
+      expect(word).toMatch(/^[A-Z]{4}$/);
     }
 
-    for (const iconic of ['ANGEL', 'BELLS', 'CAROL', 'CLAUS', 'HOLLY', 'MERRY', 'SANTA', 'SNOWY']) {
-      expect(unique.has(iconic), `iconic 5-letter Noel target ${iconic}`).toBe(true);
+    expect(WORDS_6_ALLOWED.length).toBeGreaterThanOrEqual(7000);
+    expect(WORDS_6_ALLOWED).toEqual([...WORDS_6_ALLOWED].sort());
+    expect(allowed6Set.size).toBe(WORDS_6_ALLOWED.length);
+    for (const word of WORDS_6_ALLOWED) {
+      expect(word).toMatch(/^[A-Z]{6}$/);
+    }
+
+    for (const common4 of ['SNOW', 'TREE', 'STAR', 'GIFT', 'COLD', 'PLAY', 'TIME', 'CATS']) {
+      expect(ALLOWED_4_SET.has(common4), `expected 4-letter guess ${common4}`).toBe(true);
+    }
+    for (const common6 of ['WINTER', 'CANDLE', 'BRIGHT', 'LIGHTS', 'PLANET', 'GARDEN', 'APPLES']) {
+      expect(ALLOWED_6_SET.has(common6), `expected 6-letter guess ${common6}`).toBe(true);
+    }
+
+    for (const forbidden4 of ['ROME', 'ASIA', 'PAUL', 'MARY', 'OHIO', 'VIII', 'XIII', 'AWOL', 'FUCK', 'SHIT', 'CUNT', 'ZZZZ']) {
+      expect(allowed4Set.has(forbidden4), `forbidden 4-letter allowed ${forbidden4}`).toBe(false);
+    }
+    for (const forbidden6 of ['LONDON', 'FRANCE', 'GOOGLE', 'FUCKED', 'SHITTY', 'NIGGER', 'FAGGOT', 'ZZZZZZ']) {
+      expect(allowed6Set.has(forbidden6), `forbidden 6-letter allowed ${forbidden6}`).toBe(false);
+    }
+
+    for (const word of ['CRANE', 'APPLE', 'SANTA', 'CLAUS', 'ELVES', 'HOLLY', 'CAROL']) {
+      expect(ALLOWED_5_SET.has(word), `expected ALLOWED_5_SET entry ${word}`).toBe(true);
     }
   });
 
-  it('provides a curated sorted 7-letter Christmas target pool with 5-7 unique letters and at least 1 distinct vowel', () => {
-    expect(WORDS_7_CHRISTMAS.length).toBeGreaterThanOrEqual(45);
-    expect(WORDS_7_CHRISTMAS.length).toBeLessThanOrEqual(70);
-    expect(WORDS_7_CHRISTMAS).toEqual([...WORDS_7_CHRISTMAS].sort());
-    const unique = new Set(WORDS_7_CHRISTMAS);
-    expect(unique.size).toBe(WORDS_7_CHRISTMAS.length);
+  it('provides balanced 27-word 4-6 letter Noel Wordle targets that are subsets of matching ALLOWED_N_SET', () => {
+    expect(WORDS_WORDLE_CHRISTMAS).toEqual([
+      'ANGEL',
+      'BELL',
+      'CANDLE',
+      'CANDY',
+      'CAROL',
+      'CLAUS',
+      'COOKIE',
+      'ELVES',
+      'FROST',
+      'GIFT',
+      'GRINCH',
+      'JINGLE',
+      'JOLLY',
+      'MERRY',
+      'NOEL',
+      'PINE',
+      'RIBBON',
+      'SANTA',
+      'SLED',
+      'SLEIGH',
+      'SNOW',
+      'STAR',
+      'TINSEL',
+      'TREE',
+      'WINTER',
+      'WREATH',
+      'XMAS'
+    ]);
+    expect(WORDS_WORDLE_CHRISTMAS).toHaveLength(27);
+    expect(WORDS_WORDLE_CHRISTMAS).toEqual([...WORDS_WORDLE_CHRISTMAS].sort());
+    const unique = new Set(WORDS_WORDLE_CHRISTMAS);
+    expect(unique.size).toBe(WORDS_WORDLE_CHRISTMAS.length);
 
-    for (const word of WORDS_7_CHRISTMAS) {
-      expect(word).toMatch(/^[A-Z]{7}$/);
-      const uniqueChars = new Set(Array.from(word));
-      expect(uniqueChars.size, `${word} unique count`).toBeGreaterThanOrEqual(5);
-      expect(uniqueChars.size, `${word} unique count`).toBeLessThanOrEqual(7);
-      const distinctVowels = Array.from(uniqueChars).filter((c) => VOWELS.has(c)).length;
-      expect(distinctVowels, `${word} distinct vowel count`).toBeGreaterThanOrEqual(1);
+    expect(WORDS_WORDLE_CHRISTMAS.filter((word) => word.length === 4)).toHaveLength(9);
+    expect(WORDS_WORDLE_CHRISTMAS.filter((word) => word.length === 5)).toHaveLength(9);
+    expect(WORDS_WORDLE_CHRISTMAS.filter((word) => word.length === 6)).toHaveLength(9);
+
+    for (const word of WORDS_WORDLE_CHRISTMAS) {
+      expect(word).toMatch(/^[A-Z]{4,6}$/);
+      expect(
+        getAllowedWordleSet(word.length).has(word),
+        `missing Noel Wordle target in ALLOWED_${word.length}_SET: ${word}`
+      ).toBe(true);
+    }
+  });
+
+  it('provides 28 curated Noel Hangman targets (16 single words + 12 two-word phrases) meeting format, length, letter, and vowel rules', () => {
+    expect(WORDS_HANGMAN_CHRISTMAS).toEqual([
+      'CANDY CANE',
+      'CHIMNEY',
+      'CHRISTMAS',
+      'CHRISTMAS CAROL',
+      'CHRISTMAS EVE',
+      'CHRISTMAS TREE',
+      'FIREPLACE',
+      'GINGERBREAD',
+      'GRINCH',
+      'JINGLE BELLS',
+      'MERRY CHRISTMAS',
+      'NOEL',
+      'NORTH POLE',
+      'ORNAMENT',
+      'REINDEER',
+      'RUDOLPH',
+      'SANTA CLAUS',
+      'SANTA HAT',
+      'SECRET SANTA',
+      'SILENT NIGHT',
+      'SLEIGH',
+      'SNOW ANGEL',
+      'SNOWFLAKE',
+      'SNOWMAN',
+      'STOCKING',
+      'TINSEL',
+      'WREATH',
+      'XMAS'
+    ]);
+    expect(WORDS_HANGMAN_CHRISTMAS).toHaveLength(28);
+    expect(WORDS_HANGMAN_CHRISTMAS).toEqual([...WORDS_HANGMAN_CHRISTMAS].sort());
+    const unique = new Set(WORDS_HANGMAN_CHRISTMAS);
+    expect(unique.size).toBe(WORDS_HANGMAN_CHRISTMAS.length);
+
+    const singleWords = WORDS_HANGMAN_CHRISTMAS.filter((entry) => !entry.includes(' '));
+    const phrases = WORDS_HANGMAN_CHRISTMAS.filter((entry) => entry.includes(' '));
+    expect(singleWords).toHaveLength(16);
+    expect(phrases).toHaveLength(12);
+
+    for (const entry of WORDS_HANGMAN_CHRISTMAS) {
+      expect(entry).toMatch(/^[A-Z]+(?: [A-Z]+)?$/);
+      const parts = entry.split(' ');
+      expect(parts.length).toBeGreaterThanOrEqual(1);
+      expect(parts.length).toBeLessThanOrEqual(2);
+      for (const part of parts) {
+        expect(part.length, `${entry} word part ${part} length`).toBeLessThanOrEqual(11);
+      }
+      if (parts.length === 1) {
+        expect(parts[0].length, `${entry} single-word length`).toBeGreaterThanOrEqual(4);
+      }
+
+      const letters = Array.from(entry).filter((char) => char !== ' ');
+      const uniqueLetters = new Set(letters);
+      expect(uniqueLetters.size, `${entry} unique letter count`).toBeGreaterThanOrEqual(3);
+      const distinctVowels = Array.from(uniqueLetters).filter((char) => VOWELS.has(char)).length;
+      expect(distinctVowels, `${entry} distinct vowel count`).toBeGreaterThanOrEqual(1);
     }
 
-    for (const iconic of ['HOLIDAY', 'CHIMNEY', 'PRESENT', 'GARLAND', 'MIRACLE', 'POPCORN', 'SNOWMAN']) {
-      expect(unique.has(iconic), `iconic 7-letter Noel target ${iconic}`).toBe(true);
+    const excludedWords = [
+      'YULE',
+      'YULETIDE',
+      'ADVENT',
+      'MANGER',
+      'NATIVITY',
+      'POINSETTIA',
+      'BAUBLE',
+      'EGGNOG',
+      'SCROOGE',
+      'NUTCRACKER',
+      'MISTLETOE',
+      'HOLLY',
+      'PACKAGE',
+      'CONIFER',
+      'CARIBOU',
+      'REUNION',
+      'BELOVED',
+      'FLANNEL',
+      'SLIPPER',
+      'BISCUIT',
+      'CARAMEL',
+      'TRUFFLE',
+      'POPCORN',
+      'BLANKET',
+      'BONFIRE',
+      'WHITE',
+      'PLAID'
+    ];
+    const wordleSet = new Set(WORDS_WORDLE_CHRISTMAS);
+    for (const excluded of excludedWords) {
+      expect(wordleSet.has(excluded), `excluded word in Wordle Noel pool: ${excluded}`).toBe(false);
+      expect(unique.has(excluded), `excluded word in Hangman Noel pool: ${excluded}`).toBe(false);
     }
   });
 });

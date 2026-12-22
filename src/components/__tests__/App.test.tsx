@@ -7,6 +7,7 @@ import {
   DUPLICATE_PULSE_MS,
   END_ROUND_ENTER_GUARD_MS,
   KEY_PRESS_ANIMATION_MS,
+  STAGE_THEME_STORAGE_KEY,
   WORD_THEME_STORAGE_KEY
 } from '../../engine/config';
 import { createDefaultDictionaries } from '../../engine/dictionary';
@@ -679,20 +680,27 @@ describe('App UI and NewtonStage integration', () => {
     });
   });
 
-  it('toggles Christmas / Noel Words Only, resets round, persists via localStorage, accepts normal Wordle guesses, and preserves across modes', () => {
+  it('toggles Christmas / Noel Words Only, updates labels and dynamic lengths, persists via localStorage, and resets cleanly back to 5/7 normal mode', () => {
     const baseDicts = createDefaultDictionaries();
     const customDicts = {
       ...baseDicts,
       wordleTargets: ['APPLE'],
-      wordleNoelTargets: ['SANTA'],
+      wordleNoelTargets: ['SLEIGH'],
       hangmanTargets: ['BALANCE'],
-      hangmanNoelTargets: ['HOLIDAY']
+      hangmanNoelTargets: ['GINGERBREAD']
     };
 
     const { unmount } = render(<App initialMode="wordle" dictionaries={customDicts} />);
 
     expect(screen.queryByTestId('noel-theme-badge')).toBeNull();
     expect(screen.queryByTestId('settings-popover')).toBeNull();
+    expect(screen.getByTestId('mode-wordle').textContent).toContain('5-Letter Wordle');
+    expect(screen.getByTestId('mode-hangman').textContent).toContain('7-Letter Hangman');
+    expect(screen.getByTestId('wordle-board').getAttribute('data-word-length')).toBe('5');
+    expect(screen.getByTestId('wordle-active-row').children).toHaveLength(5);
+    expect(screen.getByTestId('status-message').textContent).toContain(
+      'Type a 5-letter word and press Enter'
+    );
 
     typeWord('CRANE');
     pressKey('Enter');
@@ -710,6 +718,14 @@ describe('App UI and NewtonStage integration', () => {
     expect(noelSwitch.getAttribute('aria-checked')).toBe('true');
     expect(window.localStorage.getItem(WORD_THEME_STORAGE_KEY)).toBe('noel');
     expect(screen.getByTestId('noel-theme-badge')).toBeTruthy();
+    expect(screen.getByTestId('mode-wordle').textContent).toContain('Wordle · 4–6 letters');
+    expect(screen.getByTestId('mode-hangman').textContent).toContain('Hangman · Words & phrases');
+    expect(screen.getByTestId('settings-popover').textContent).toContain('words & phrases');
+    expect(screen.getByTestId('wordle-board').getAttribute('data-word-length')).toBe('6');
+    expect(screen.getByTestId('wordle-active-row').children).toHaveLength(6);
+    expect(screen.getByTestId('status-message').textContent).toContain(
+      'Type a 6-letter word and press Enter'
+    );
     expect(getStageAttrs().wrongCount).toBe('0');
     expect(getStageAttrs().lastEvent).toBe('reset');
     expect(getStageAttrs().eventSeq).toBe('2');
@@ -717,27 +733,41 @@ describe('App UI and NewtonStage integration', () => {
     fireEvent.click(screen.getByTestId('settings-close'));
     expect(screen.queryByTestId('settings-popover')).toBeNull();
 
-    typeWord('APPLE');
+    typeWord('WINTER');
+    expect(screen.getByTestId('wordle-active-row').textContent).toBe('WINTER');
+    pressKey('Backspace');
+    pressKey('Backspace', { repeat: true });
+    expect(screen.getByTestId('wordle-active-row').textContent).toBe('WINT');
+    pressKey('Backspace', { ctrlKey: true });
+    expect(screen.getByTestId('wordle-active-row').textContent).toBe('');
+
+    typeWord('WINTER');
     pressKey('Enter');
     expect(screen.getByTestId('status-message').textContent).not.toContain('Not in word list');
     expect(getStageAttrs().wrongCount).toBe('1');
 
-    typeWord('SANTA');
+    typeWord('SLEIGH');
     pressKey('Enter');
     expect(getStageAttrs().outcome).toBe('win');
 
     fireEvent.click(screen.getByTestId('mode-hangman'));
     expect(screen.getByTestId('noel-theme-badge')).toBeTruthy();
-    for (const ch of ['H', 'O', 'L', 'I', 'D', 'A', 'Y']) {
+    expect(screen.getByTestId('hangman-board').getAttribute('data-word-length')).toBe('11');
+    expect(screen.getByTestId('hangman-board').getAttribute('data-is-phrase')).toBeNull();
+    expect(screen.getByTestId('hangman-board').textContent).toContain('Revealed 0/11');
+    expect(screen.getByTestId('hangman-slot-10')).toBeTruthy();
+    for (const ch of ['G', 'I', 'N', 'E', 'R', 'B', 'A', 'D']) {
       pressKey(ch);
     }
+    expect(screen.getByTestId('hangman-board').textContent).toContain('Revealed 11/11');
     expect(getStageAttrs().outcome).toBe('win');
 
     unmount();
 
     render(<App initialMode="wordle" dictionaries={customDicts} />);
     expect(screen.getByTestId('noel-theme-badge')).toBeTruthy();
-    typeWord('SANTA');
+    expect(screen.getByTestId('wordle-board').getAttribute('data-word-length')).toBe('6');
+    typeWord('SLEIGH');
     pressKey('Enter');
     expect(getStageAttrs().outcome).toBe('win');
 
@@ -749,8 +779,121 @@ describe('App UI and NewtonStage integration', () => {
     fireEvent.click(restoredSwitch);
     expect(window.localStorage.getItem(WORD_THEME_STORAGE_KEY)).toBe('all');
     expect(screen.queryByTestId('noel-theme-badge')).toBeNull();
+    expect(screen.getByTestId('mode-wordle').textContent).toContain('5-Letter Wordle');
+    expect(screen.getByTestId('mode-hangman').textContent).toContain('7-Letter Hangman');
+    expect(screen.getByTestId('wordle-board').getAttribute('data-word-length')).toBe('5');
+    expect(screen.getByTestId('wordle-active-row').children).toHaveLength(5);
     expect(getStageAttrs().outcome).toBe('playing');
     expect(getStageAttrs().lastEvent).toBe('reset');
+
+    fireEvent.click(screen.getByTestId('settings-close'));
+    fireEvent.click(screen.getByTestId('mode-hangman'));
+    expect(screen.getByTestId('hangman-board').getAttribute('data-word-length')).toBe('7');
+    expect(screen.getByTestId('hangman-board').textContent).toContain('Revealed 0/7');
+  });
+
+  it('renders 4-letter Noel rounds cleanly in both Wordle and Hangman with dynamic hints, slots, and delete', () => {
+    render(<App initialMode="wordle" initialWordTheme="noel" initialTarget="NOEL" />);
+
+    expect(screen.getByTestId('wordle-board').getAttribute('data-word-length')).toBe('4');
+    expect(screen.getByTestId('wordle-active-row').children).toHaveLength(4);
+    expect(screen.getByTestId('status-message').textContent).toContain(
+      'Type a 4-letter word and press Enter'
+    );
+
+    typeWord('SNOW');
+    pressKey('Enter');
+    expect(getStageAttrs().wrongCount).toBe('1');
+
+    typeWord('NOEL');
+    pressKey('Enter');
+    expect(getStageAttrs().outcome).toBe('win');
+
+    cleanup();
+    render(<App initialMode="hangman" initialWordTheme="noel" initialTarget="NOEL" />);
+    expect(screen.getByTestId('hangman-board').getAttribute('data-word-length')).toBe('4');
+    expect(screen.getByTestId('hangman-board').textContent).toContain('Revealed 0/4');
+    expect(screen.queryByTestId('hangman-slot-4')).toBeNull();
+
+    pressKey('N');
+    pressKey('O');
+    expect(screen.getByTestId('hangman-board').textContent).toContain('Revealed 2/4');
+    pressKey('E');
+    pressKey('L');
+    expect(screen.getByTestId('hangman-board').textContent).toContain('Revealed 4/4');
+    expect(getStageAttrs().outcome).toBe('win');
+  });
+
+  it('renders Hangman Noel phrases with word clusters, no underlined spaces, letter-only reveal counts, and full phrase lose status', () => {
+    render(<App initialMode="hangman" initialWordTheme="noel" initialTarget="CANDY CANE" />);
+
+    const board = screen.getByTestId('hangman-board');
+    expect(board.getAttribute('data-is-phrase')).toBe('true');
+    expect(board.getAttribute('data-word-length')).toBe('9');
+    expect(board.textContent).toContain('Revealed 0/9');
+    expect(board.querySelectorAll('.hangman-slot')).toHaveLength(9);
+    expect(screen.queryByTestId('hangman-slot-5')).toBeNull();
+
+    const word0 = screen.getByTestId('hangman-word-0');
+    const word1 = screen.getByTestId('hangman-word-1');
+    expect(word0.querySelectorAll('.hangman-slot')).toHaveLength(5);
+    expect(word1.querySelectorAll('.hangman-slot')).toHaveLength(4);
+
+    pressKey('C');
+    pressKey('A');
+    expect(board.textContent).toContain('Revealed 4/9');
+
+    for (const ch of ['N', 'D', 'Y', 'E']) {
+      pressKey(ch);
+    }
+    expect(board.textContent).toContain('Revealed 9/9');
+    expect(getStageAttrs().outcome).toBe('win');
+    expect(word0.textContent).toBe('CANDY');
+    expect(word1.textContent).toBe('CANE');
+
+    cleanup();
+    render(<App initialMode="hangman" initialWordTheme="noel" initialTarget="MERRY CHRISTMAS" />);
+
+    const phraseBoard = screen.getByTestId('hangman-board');
+    expect(phraseBoard.getAttribute('data-is-phrase')).toBe('true');
+    expect(phraseBoard.getAttribute('data-word-length')).toBe('14');
+    expect(phraseBoard.textContent).toContain('Revealed 0/14');
+    expect(phraseBoard.querySelectorAll('.hangman-slot')).toHaveLength(14);
+    expect(screen.queryByTestId('hangman-slot-5')).toBeNull();
+    expect(screen.getByTestId('hangman-word-0').querySelectorAll('.hangman-slot')).toHaveLength(5);
+    expect(screen.getByTestId('hangman-word-1').querySelectorAll('.hangman-slot')).toHaveLength(9);
+
+    pressKey('M');
+    expect(phraseBoard.textContent).toContain('Revealed 2/14');
+
+    for (const wrong of ['B', 'D', 'F', 'G', 'J', 'K', 'L', 'N']) {
+      pressKey(wrong);
+    }
+    expect(getStageAttrs().outcome).toBe('lose');
+    expect(screen.getByTestId('status-message').textContent).toContain('Phrase:');
+    const answerEl = screen.getByTestId('revealed-answer');
+    expect(answerEl.textContent).toBe('MERRY CHRISTMAS');
+    expect(answerEl.className).toContain('status-answer--phrase');
+    expect(screen.getByTestId('hangman-word-0').textContent).toBe('MERRY');
+    expect(screen.getByTestId('hangman-word-1').textContent).toBe('CHRISTMAS');
+    expect(screen.getByTestId('hangman-slot-0').getAttribute('data-status')).toBe('revealed');
+    expect(screen.getByTestId('hangman-slot-1').getAttribute('data-status')).toBe('missed');
+
+    cleanup();
+    render(<App initialMode="hangman" initialWordTheme="noel" initialTarget="CHRISTMAS CAROL" />);
+    const carolBoard = screen.getByTestId('hangman-board');
+    expect(carolBoard.getAttribute('data-is-phrase')).toBe('true');
+    expect(carolBoard.getAttribute('data-word-length')).toBe('14');
+    expect(carolBoard.textContent).toContain('Revealed 0/14');
+    expect(screen.queryByTestId('hangman-slot-9')).toBeNull();
+    expect(screen.getByTestId('hangman-word-0').querySelectorAll('.hangman-slot')).toHaveLength(9);
+    expect(screen.getByTestId('hangman-word-1').querySelectorAll('.hangman-slot')).toHaveLength(5);
+
+    for (const wrong of ['B', 'D', 'E', 'F', 'G', 'J', 'K', 'N']) {
+      pressKey(wrong);
+    }
+    expect(getStageAttrs().outcome).toBe('lose');
+    expect(screen.getByTestId('revealed-answer').textContent).toBe('CHRISTMAS CAROL');
   });
 
   it('pauses physical keyboard game input while Settings is open and closes Settings cleanly on Escape, trigger click, or outside click', () => {
@@ -786,5 +929,113 @@ describe('App UI and NewtonStage integration', () => {
     expect(screen.getByTestId('settings-popover')).toBeTruthy();
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId('settings-popover')).toBeNull();
+  });
+
+  it('switches Scene / Stage between Newton and Santa independently without resetting round or wordTheme and persists via localStorage', () => {
+    const baseDicts = createDefaultDictionaries();
+    const customDicts = {
+      ...baseDicts,
+      wordleTargets: ['APPLE'],
+      wordleNoelTargets: ['SANTA']
+    };
+
+    const { unmount } = render(<App initialMode="wordle" dictionaries={customDicts} />);
+
+    expect(screen.getByTestId('newton-stage')).toBeTruthy();
+    expect(screen.queryByTestId('santa-stage')).toBeNull();
+    expect(screen.queryByTestId('noel-theme-badge')).toBeNull();
+
+    typeWord('CRANE');
+    pressKey('Enter');
+    typeWord('AP');
+    expect(screen.getByTestId('wordle-active-row').textContent).toBe('AP');
+    expect(getStageAttrs().wrongCount).toBe('1');
+    expect(getStageAttrs().eventSeq).toBe('1');
+
+    fireEvent.click(screen.getByTestId('settings-toggle'));
+    const radioGroup = screen.getByTestId('stage-theme-radiogroup');
+    expect(radioGroup.getAttribute('role')).toBe('radiogroup');
+    const newtonRadio = screen.getByTestId('stage-option-newton');
+    const santaRadio = screen.getByTestId('stage-option-santa');
+    expect(newtonRadio.getAttribute('aria-checked')).toBe('true');
+    expect(santaRadio.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(santaRadio);
+    expect(newtonRadio.getAttribute('aria-checked')).toBe('false');
+    expect(santaRadio.getAttribute('aria-checked')).toBe('true');
+    expect(window.localStorage.getItem(STAGE_THEME_STORAGE_KEY)).toBe('santa');
+    expect(screen.queryByTestId('newton-stage')).toBeNull();
+    expect(screen.queryByTestId('noel-theme-badge')).toBeNull();
+
+    const santaStage = screen.getByTestId('santa-stage');
+    expect(santaStage.querySelector('svg.newton-svg')?.getAttribute('viewBox')).toBe(
+      '0 0 440 600'
+    );
+    expect(santaStage.getAttribute('data-wrong-count')).toBe('1');
+    expect(santaStage.getAttribute('data-event-seq')).toBe('1');
+    expect(santaStage.getAttribute('data-gifts-remaining')).toBe('8');
+    expect(santaStage.getAttribute('data-santa-pose')).toBe('idle');
+    expect(screen.getByTestId('wordle-active-row').textContent).toBe('AP');
+
+    pressKey('Escape');
+    expect(screen.queryByTestId('settings-popover')).toBeNull();
+    expect(screen.getByTestId('wordle-active-row').textContent).toBe('AP');
+
+    typeWord('PLE');
+    pressKey('Enter');
+    expect(santaStage.getAttribute('data-outcome')).toBe('win');
+    expect(santaStage.getAttribute('data-santa-pose')).toBe('win');
+    expect(santaStage.getAttribute('data-gifts-remaining')).toBe('8');
+
+    fireEvent.click(screen.getByTestId('settings-toggle'));
+    fireEvent.click(screen.getByTestId('stage-option-newton'));
+    expect(screen.getByTestId('newton-stage').getAttribute('data-outcome')).toBe('win');
+    fireEvent.click(screen.getByTestId('stage-option-santa'));
+    const remountedWinSanta = screen.getByTestId('santa-stage');
+    expect(remountedWinSanta.getAttribute('data-outcome')).toBe('win');
+    expect(remountedWinSanta.getAttribute('data-santa-pose')).toBe('win');
+    expect(remountedWinSanta.getAttribute('data-gifts-remaining')).toBe('8');
+
+    unmount();
+
+    render(<App initialMode="wordle" dictionaries={customDicts} />);
+    const persistedSanta = screen.getByTestId('santa-stage');
+    expect(persistedSanta.getAttribute('data-gifts-remaining')).toBe('9');
+    expect(persistedSanta.getAttribute('data-santa-pose')).toBe('idle');
+    expect(screen.queryByTestId('noel-theme-badge')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('settings-toggle'));
+    fireEvent.click(screen.getByTestId('noel-theme-switch'));
+    expect(screen.getByTestId('noel-theme-badge')).toBeTruthy();
+    expect(screen.getByTestId('santa-stage')).toBeTruthy();
+    expect(window.localStorage.getItem(STAGE_THEME_STORAGE_KEY)).toBe('santa');
+
+    fireEvent.click(screen.getByTestId('noel-theme-switch'));
+    expect(screen.queryByTestId('noel-theme-badge')).toBeNull();
+    expect(screen.getByTestId('santa-stage')).toBeTruthy();
+    expect(window.localStorage.getItem(STAGE_THEME_STORAGE_KEY)).toBe('santa');
+  });
+
+  it('keeps mid-round lose state intact when switching from Newton to Santa after losing', () => {
+    render(<App initialMode="wordle" initialTarget="APPLE" />);
+
+    for (let i = 0; i < 6; i += 1) {
+      typeWord('CRANE');
+      pressKey('Enter');
+    }
+    expect(getStageAttrs().outcome).toBe('lose');
+    expect(getStageAttrs().wrongCount).toBe('6');
+
+    fireEvent.click(screen.getByTestId('settings-toggle'));
+    fireEvent.click(screen.getByTestId('stage-option-santa'));
+
+    const santaStage = screen.getByTestId('santa-stage');
+    expect(santaStage.getAttribute('data-outcome')).toBe('lose');
+    expect(santaStage.getAttribute('data-wrong-count')).toBe('6');
+    expect(santaStage.getAttribute('data-gifts-remaining')).toBe('0');
+    expect(santaStage.getAttribute('data-gifts-dropped')).toBe('9');
+    expect(santaStage.getAttribute('data-santa-pose')).toBe('surprised');
+    expect(screen.getByTestId('santa-surprise-burst')).toBeTruthy();
+    expect(screen.getByTestId('status-message').textContent).toContain('APPLE');
   });
 });

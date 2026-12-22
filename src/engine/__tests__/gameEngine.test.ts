@@ -188,10 +188,10 @@ describe('Stage contract transitions across both modes', () => {
     const deps = {
       dictionaries: {
         wordleTargets: ['APPLE', 'CRANE'],
-        wordleNoelTargets: ['ANGEL', 'BELLS', 'SANTA'],
-        wordleAllowed: new Set(['APPLE', 'CRANE', 'ANGEL', 'BELLS', 'SANTA']),
+        wordleNoelTargets: ['NOEL', 'SANTA', 'SLEIGH'],
+        wordleAllowed: new Set(['APPLE', 'CRANE', 'NOEL', 'SANTA', 'SLEIGH']),
         hangmanTargets: ['BALANCE', 'AIRPORT'],
-        hangmanNoelTargets: ['HOLIDAY', 'PRESENT']
+        hangmanNoelTargets: ['CANDY CANE', 'GINGERBREAD', 'MERRY CHRISTMAS']
       },
       random: () => 0.999
     };
@@ -199,6 +199,7 @@ describe('Stage contract transitions across both modes', () => {
     let state = createInitialGameState(deps, { mode: 'wordle' });
     expect(state.wordTheme).toBe('all');
     expect(['APPLE', 'CRANE']).toContain(state.round.target);
+    expect(state.round.target).toHaveLength(5);
 
     state = submitWord(state, 'APPLE', deps, 100);
     const seqBeforeThemeSwitch = state.stage.eventSeq;
@@ -209,7 +210,7 @@ describe('Stage contract transitions across both modes', () => {
     expect(state.stage.outcome).toBe('playing');
     expect(state.stage.lastEvent).toBe('reset');
     expect(state.stage.eventSeq).toBe(seqBeforeThemeSwitch + 1);
-    expect(state.round.target).toBe('SANTA');
+    expect(state.round.target).toBe('SLEIGH');
 
     const unchanged = gameReducer(state, { type: 'SET_WORD_THEME', wordTheme: 'noel' }, deps);
     expect(unchanged).toBe(state);
@@ -219,55 +220,106 @@ describe('Stage contract transitions across both modes', () => {
     seenInFirstCycle.push(state.round.target);
     state = gameReducer(state, { type: 'NEW_ROUND' }, deps);
     seenInFirstCycle.push(state.round.target);
-    expect(new Set(seenInFirstCycle)).toEqual(new Set(['ANGEL', 'BELLS', 'SANTA']));
+    expect(new Set(seenInFirstCycle)).toEqual(new Set(['NOEL', 'SANTA', 'SLEIGH']));
 
     const lastBeforeWrap = state.round.target;
     state = gameReducer(state, { type: 'NEW_ROUND' }, deps);
     expect(state.round.target).not.toBe(lastBeforeWrap);
-    expect(['ANGEL', 'BELLS', 'SANTA']).toContain(state.round.target);
+    expect(['NOEL', 'SANTA', 'SLEIGH']).toContain(state.round.target);
 
     state = gameReducer(state, { type: 'SWITCH_MODE', mode: 'hangman' }, deps);
     expect(state.mode).toBe('hangman');
     expect(state.wordTheme).toBe('noel');
-    expect(['HOLIDAY', 'PRESENT']).toContain(state.round.target);
+    expect(['CANDY CANE', 'GINGERBREAD', 'MERRY CHRISTMAS']).toContain(state.round.target);
 
-    const hangmanFirst = state.round.target;
+    const hangmanCycle = [state.round.target];
     state = gameReducer(state, { type: 'NEW_ROUND' }, deps);
-    expect(state.round.target).not.toBe(hangmanFirst);
-    const hangmanSecond = state.round.target;
+    hangmanCycle.push(state.round.target);
     state = gameReducer(state, { type: 'NEW_ROUND' }, deps);
-    expect(state.round.target).not.toBe(hangmanSecond);
+    hangmanCycle.push(state.round.target);
+    expect(new Set(hangmanCycle)).toEqual(
+      new Set(['CANDY CANE', 'GINGERBREAD', 'MERRY CHRISTMAS'])
+    );
+
+    const lastHangmanBeforeWrap = state.round.target;
+    state = gameReducer(state, { type: 'NEW_ROUND' }, deps);
+    expect(state.round.target).not.toBe(lastHangmanBeforeWrap);
+    expect(['CANDY CANE', 'GINGERBREAD', 'MERRY CHRISTMAS']).toContain(state.round.target);
+
+    state = gameReducer(state, { type: 'SET_WORD_THEME', wordTheme: 'all' }, deps);
+    expect(state.wordTheme).toBe('all');
+    expect(state.round.target).toHaveLength(7);
+    expect(['BALANCE', 'AIRPORT']).toContain(state.round.target);
+
+    state = gameReducer(state, { type: 'SWITCH_MODE', mode: 'wordle' }, deps);
+    expect(state.round.target).toHaveLength(5);
+    expect(['APPLE', 'CRANE']).toContain(state.round.target);
   });
 
-  it('accepts normal English Wordle guesses in Noel mode and solves 7-unique-letter / 1-vowel Hangman Noel targets', () => {
+  it('accepts normal English Wordle guesses for 4-6 letter Noel rounds and solves Noel Hangman words and phrases', () => {
     const deps = { dictionaries: createDefaultDictionaries() };
-    let wordleState = createInitialGameState(deps, {
+
+    let wordle4 = createInitialGameState(deps, {
+      mode: 'wordle',
+      wordTheme: 'noel',
+      targetOverride: 'NOEL'
+    });
+    wordle4 = submitWord(wordle4, 'SNOW', deps, 100);
+    expect(wordle4.round.mode).toBe('wordle');
+    if (wordle4.round.mode === 'wordle') {
+      expect(wordle4.round.error).toBeNull();
+      expect(wordle4.round.guesses[0].word).toBe('SNOW');
+    }
+    wordle4 = submitWord(wordle4, 'NOEL', deps, 150);
+    expect(wordle4.stage.outcome).toBe('win');
+
+    let wordle5 = createInitialGameState(deps, {
       mode: 'wordle',
       wordTheme: 'noel',
       targetOverride: 'SANTA'
     });
-
-    wordleState = submitWord(wordleState, 'CRANE', deps, 100);
-    expect(wordleState.round.mode).toBe('wordle');
-    if (wordleState.round.mode === 'wordle') {
-      expect(wordleState.round.error).toBeNull();
-      expect(wordleState.round.guesses).toHaveLength(1);
-      expect(wordleState.round.guesses[0].word).toBe('CRANE');
+    wordle5 = submitWord(wordle5, 'CRANE', deps, 200);
+    expect(wordle5.round.mode).toBe('wordle');
+    if (wordle5.round.mode === 'wordle') {
+      expect(wordle5.round.error).toBeNull();
+      expect(wordle5.round.guesses[0].word).toBe('CRANE');
     }
+    wordle5 = submitWord(wordle5, 'SANTA', deps, 250);
+    expect(wordle5.stage.outcome).toBe('win');
 
-    wordleState = submitWord(wordleState, 'SANTA', deps, 200);
-    expect(wordleState.stage.outcome).toBe('win');
+    let wordle6 = createInitialGameState(deps, {
+      mode: 'wordle',
+      wordTheme: 'noel',
+      targetOverride: 'WREATH'
+    });
+    wordle6 = submitWord(wordle6, 'WINTER', deps, 300);
+    expect(wordle6.round.mode).toBe('wordle');
+    if (wordle6.round.mode === 'wordle') {
+      expect(wordle6.round.error).toBeNull();
+      expect(wordle6.round.guesses[0].word).toBe('WINTER');
+    }
+    wordle6 = submitWord(wordle6, 'WREATH', deps, 350);
+    expect(wordle6.stage.outcome).toBe('win');
 
-    for (const target of ['HOLIDAY', 'PRESENT']) {
+    for (const target of [
+      'NOEL',
+      'RUDOLPH',
+      'CHRISTMAS',
+      'GINGERBREAD',
+      'CANDY CANE',
+      'MERRY CHRISTMAS',
+      'CHRISTMAS CAROL'
+    ]) {
       let hangmanState = createInitialGameState(deps, {
         mode: 'hangman',
         wordTheme: 'noel',
         targetOverride: target
       });
-      for (const ch of new Set(target)) {
+      const letters = new Set(Array.from(target).filter((ch) => ch !== ' '));
+      for (const ch of letters) {
         hangmanState = gameReducer(
           hangmanState,
-          { type: 'INPUT_LETTER', letter: ch, now: 300 },
+          { type: 'INPUT_LETTER', letter: ch, now: 400 },
           deps
         );
       }

@@ -199,4 +199,96 @@ describe('Wordle invalid and short guess handling', () => {
       }
     }
   });
+
+  it('supports 4-letter and 6-letter Noel Wordle rounds with normal English guesses, capping, and multi-letter deletion', () => {
+    const deps = { dictionaries: createDefaultDictionaries() };
+
+    let state4 = createInitialGameState(deps, {
+      mode: 'wordle',
+      wordTheme: 'noel',
+      targetOverride: 'XMAS'
+    });
+
+    for (const ch of 'SNOWS') {
+      state4 = gameReducer(state4, { type: 'INPUT_LETTER', letter: ch, now: 100 }, deps);
+    }
+    expect(state4.round.mode).toBe('wordle');
+    if (state4.round.mode === 'wordle') {
+      expect(state4.round.currentInput).toBe('SNOW');
+    }
+
+    state4 = gameReducer(state4, { type: 'BACKSPACE' }, deps);
+    state4 = gameReducer(state4, { type: 'SUBMIT_GUESS', now: 120 }, deps);
+    if (state4.round.mode === 'wordle') {
+      expect(state4.round.error?.kind).toBe('too_short');
+    }
+
+    state4 = gameReducer(state4, { type: 'CLEAR_INPUT' }, deps);
+    state4 = typeAndSubmit(state4, 'ZZZZ', deps, 140);
+    if (state4.round.mode === 'wordle') {
+      expect(state4.round.error?.kind).toBe('not_in_list');
+    }
+
+    state4 = gameReducer(state4, { type: 'CLEAR_INPUT' }, deps);
+    state4 = typeAndSubmit(state4, 'SNOW', deps, 160);
+    expect(state4.stage.wrongCount).toBe(1);
+    if (state4.round.mode === 'wordle') {
+      expect(state4.round.guesses[0].word).toBe('SNOW');
+      expect(state4.round.guesses[0].evaluations).toEqual([
+        'present',
+        'absent',
+        'absent',
+        'absent'
+      ]);
+    }
+
+    state4 = typeAndSubmit(state4, 'XMAS', deps, 200);
+    expect(state4.stage.outcome).toBe('win');
+
+    let state6 = createInitialGameState(deps, {
+      mode: 'wordle',
+      wordTheme: 'noel',
+      targetOverride: 'SLEIGH'
+    });
+
+    for (const ch of 'WINTERS') {
+      state6 = gameReducer(state6, { type: 'INPUT_LETTER', letter: ch, now: 300 }, deps);
+    }
+    if (state6.round.mode === 'wordle') {
+      expect(state6.round.currentInput).toBe('WINTER');
+    }
+
+    state6 = gameReducer(state6, { type: 'BACKSPACE' }, deps);
+    state6 = gameReducer(state6, { type: 'BACKSPACE' }, deps);
+    if (state6.round.mode === 'wordle') {
+      expect(state6.round.currentInput).toBe('WINT');
+    }
+
+    state6 = gameReducer(state6, { type: 'CLEAR_INPUT' }, deps);
+    state6 = typeAndSubmit(state6, 'ZZZZZZ', deps, 320);
+    if (state6.round.mode === 'wordle') {
+      expect(state6.round.error?.kind).toBe('not_in_list');
+    }
+
+    state6 = gameReducer(state6, { type: 'CLEAR_INPUT' }, deps);
+    state6 = typeAndSubmit(state6, 'WINTER', deps, 340);
+    expect(state6.stage.wrongCount).toBe(1);
+    if (state6.round.mode === 'wordle') {
+      expect(state6.round.guesses[0].word).toBe('WINTER');
+      expect(state6.round.guesses[0].evaluations).toEqual([
+        'absent',
+        'present',
+        'absent',
+        'absent',
+        'present',
+        'absent'
+      ]);
+    }
+
+    state6 = typeAndSubmit(state6, 'GRINCH', deps, 360);
+    expect(state6.stage.wrongCount).toBe(2);
+
+    state6 = typeAndSubmit(state6, 'SLEIGH', deps, 400);
+    expect(state6.stage.outcome).toBe('win');
+  });
 });

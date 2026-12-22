@@ -1,9 +1,11 @@
 import {
+  WORDS_4_ALLOWED,
   WORDS_5_ALLOWED,
-  WORDS_5_CHRISTMAS,
   WORDS_5_TARGETS,
-  WORDS_7_CHRISTMAS,
-  WORDS_7_TARGETS
+  WORDS_6_ALLOWED,
+  WORDS_7_TARGETS,
+  WORDS_HANGMAN_CHRISTMAS,
+  WORDS_WORDLE_CHRISTMAS
 } from '../data/wordlists';
 import type { EngineDictionaries, GameMode, TargetPoolKey, WordTheme } from './types';
 
@@ -27,19 +29,69 @@ export function buildAllowedWordSet(
   return set;
 }
 
+const WORDS_4_CHRISTMAS = WORDS_WORDLE_CHRISTMAS.filter((word) => word.length === 4);
+const WORDS_5_CHRISTMAS = WORDS_WORDLE_CHRISTMAS.filter((word) => word.length === 5);
+const WORDS_6_CHRISTMAS = WORDS_WORDLE_CHRISTMAS.filter((word) => word.length === 6);
+
+export const ALLOWED_4_SET: ReadonlySet<string> = buildAllowedWordSet(
+  WORDS_4_CHRISTMAS,
+  WORDS_4_ALLOWED
+);
+
 export const ALLOWED_5_SET: ReadonlySet<string> = buildAllowedWordSet(
   WORDS_5_TARGETS,
   WORDS_5_ALLOWED,
   WORDS_5_CHRISTMAS
 );
 
+export const ALLOWED_6_SET: ReadonlySet<string> = buildAllowedWordSet(
+  WORDS_6_CHRISTMAS,
+  WORDS_6_ALLOWED
+);
+
+const EMPTY_WORD_SET: ReadonlySet<string> = new Set();
+
+export const ALLOWED_WORDLE_BY_LENGTH: Readonly<Record<number, ReadonlySet<string>>> = {
+  4: ALLOWED_4_SET,
+  5: ALLOWED_5_SET,
+  6: ALLOWED_6_SET
+};
+
+export function getAllowedWordleSet(length: number): ReadonlySet<string> {
+  return ALLOWED_WORDLE_BY_LENGTH[length] ?? EMPTY_WORD_SET;
+}
+
+export function isAllowedWordleGuess(
+  dictionaries: EngineDictionaries,
+  guess: string,
+  targetLength: number
+): boolean {
+  const normalized = guess.toUpperCase();
+  const byLength = dictionaries.wordleAllowedByLength;
+  if (
+    byLength !== undefined &&
+    !(
+      targetLength === 5 &&
+      byLength === ALLOWED_WORDLE_BY_LENGTH &&
+      dictionaries.wordleAllowed !== ALLOWED_5_SET
+    )
+  ) {
+    const lengthSet = byLength[targetLength];
+    if (lengthSet !== undefined) {
+      return lengthSet.has(normalized);
+    }
+  }
+  return dictionaries.wordleAllowed.has(normalized);
+}
+
 export function createDefaultDictionaries(): EngineDictionaries {
   return {
     wordleTargets: WORDS_5_TARGETS,
     wordleAllowed: ALLOWED_5_SET,
+    wordleAllowedByLength: ALLOWED_WORDLE_BY_LENGTH,
     hangmanTargets: WORDS_7_TARGETS,
-    wordleNoelTargets: WORDS_5_CHRISTMAS,
-    hangmanNoelTargets: WORDS_7_CHRISTMAS
+    wordleNoelTargets: WORDS_WORDLE_CHRISTMAS,
+    hangmanNoelTargets: WORDS_HANGMAN_CHRISTMAS
   };
 }
 

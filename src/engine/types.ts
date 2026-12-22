@@ -2,6 +2,8 @@ export type GameMode = 'wordle' | 'hangman';
 
 export type WordTheme = 'all' | 'noel';
 
+export type StageTheme = 'newton' | 'santa';
+
 export type TargetPoolKey = `${GameMode}:${WordTheme}`;
 
 export type GameOutcome = 'playing' | 'win' | 'lose';
@@ -46,7 +48,7 @@ export interface WordleRoundState {
   readonly errorSeq: number;
 }
 
-export type HangmanSlotStatus = 'hidden' | 'revealed' | 'missed';
+export type HangmanSlotStatus = 'hidden' | 'revealed' | 'missed' | 'space';
 
 export interface HangmanSlot {
   readonly char: string;
@@ -112,6 +114,7 @@ export interface ModeConfigMap {
 export interface EngineDictionaries {
   readonly wordleTargets: readonly string[];
   readonly wordleAllowed: ReadonlySet<string>;
+  readonly wordleAllowedByLength?: Readonly<Record<number, ReadonlySet<string>>>;
   readonly hangmanTargets: readonly string[];
   readonly wordleNoelTargets?: readonly string[];
   readonly hangmanNoelTargets?: readonly string[];

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultDictionaries } from '../dictionary';
 import { createInitialGameState, gameReducer } from '../gameEngine';
-import { deriveHangmanSlots } from '../hangman';
+import {
+  countHangmanLetters,
+  countRevealedHangmanLetters,
+  deriveHangmanSlots,
+  isHangmanSolved
+} from '../hangman';
 
 describe('Hangman mode mechanics', () => {
   it('reveals all occurrences of a matching letter and emits correct', () => {
@@ -127,6 +132,145 @@ describe('Hangman mode mechanics', () => {
         { char: 'C', status: 'missed' },
         { char: 'E', status: 'revealed' }
       ]);
+    }
+  });
+
+  it('supports 4-letter (NOEL) and 11-letter (GINGERBREAD) Noel Hangman rounds dynamically', () => {
+    const deps = { dictionaries: createDefaultDictionaries() };
+
+    let state4 = createInitialGameState(deps, {
+      mode: 'hangman',
+      wordTheme: 'noel',
+      targetOverride: 'NOEL'
+    });
+    for (const ch of ['N', 'O', 'E', 'L']) {
+      state4 = gameReducer(state4, { type: 'INPUT_LETTER', letter: ch, now: 100 }, deps);
+    }
+    expect(state4.stage.outcome).toBe('win');
+    if (state4.round.mode === 'hangman') {
+      const slots = deriveHangmanSlots(
+        state4.round.target,
+        state4.round.guessedLetters,
+        state4.stage.outcome
+      );
+      expect(slots).toHaveLength(4);
+      expect(slots.every((s) => s.status === 'revealed')).toBe(true);
+    }
+
+    let state11 = createInitialGameState(deps, {
+      mode: 'hangman',
+      wordTheme: 'noel',
+      targetOverride: 'GINGERBREAD'
+    });
+    state11 = gameReducer(state11, { type: 'INPUT_LETTER', letter: 'G', now: 100 }, deps);
+    state11 = gameReducer(state11, { type: 'INPUT_LETTER', letter: 'E', now: 110 }, deps);
+    if (state11.round.mode === 'hangman') {
+      const partialSlots = deriveHangmanSlots(
+        state11.round.target,
+        state11.round.guessedLetters,
+        state11.stage.outcome
+      );
+      expect(partialSlots).toHaveLength(11);
+      expect(partialSlots.filter((s) => s.status === 'revealed')).toHaveLength(4);
+    }
+
+    for (const wrong of ['C', 'F', 'H', 'J', 'K', 'L', 'M', 'O']) {
+      state11 = gameReducer(state11, { type: 'INPUT_LETTER', letter: wrong, now: 200 }, deps);
+    }
+    expect(state11.stage.outcome).toBe('lose');
+    if (state11.round.mode === 'hangman') {
+      const lostSlots = deriveHangmanSlots(
+        state11.round.target,
+        state11.round.guessedLetters,
+        state11.stage.outcome
+      );
+      expect(lostSlots).toHaveLength(11);
+      expect(lostSlots.map((s) => s.char).join('')).toBe('GINGERBREAD');
+      expect(lostSlots.filter((s) => s.status === 'revealed')).toHaveLength(4);
+      expect(lostSlots.filter((s) => s.status === 'missed')).toHaveLength(7);
+    }
+  });
+
+  it('auto-reveals spaces, excludes spaces from letter counts, and solves phrases without guessing space', () => {
+    const deps = { dictionaries: createDefaultDictionaries() };
+
+    expect(countHangmanLetters('CANDY CANE')).toBe(9);
+    expect(countHangmanLetters('MERRY CHRISTMAS')).toBe(14);
+    expect(countHangmanLetters('CHRISTMAS CAROL')).toBe(14);
+    expect(countRevealedHangmanLetters('CANDY CANE', [])).toBe(0);
+    expect(countRevealedHangmanLetters('CANDY CANE', ['C', 'A'])).toBe(4);
+    expect(isHangmanSolved('CANDY CANE', ['C', 'A', 'N', 'D', 'Y'])).toBe(false);
+    expect(isHangmanSolved('CANDY CANE', ['C', 'A', 'N', 'D', 'Y', 'E'])).toBe(true);
+
+    let state = createInitialGameState(deps, {
+      mode: 'hangman',
+      wordTheme: 'noel',
+      targetOverride: 'CANDY CANE'
+    });
+
+    const beforeSpace = state;
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: ' ', now: 50 }, deps);
+    expect(state).toBe(beforeSpace);
+
+    if (state.round.mode === 'hangman') {
+      const initialSlots = deriveHangmanSlots(
+        state.round.target,
+        state.round.guessedLetters,
+        state.stage.outcome
+      );
+      expect(initialSlots).toHaveLength(10);
+      expect(initialSlots[5]).toEqual({ char: ' ', status: 'space' });
+      expect(initialSlots.filter((s) => s.status === 'revealed')).toHaveLength(0);
+      expect(initialSlots.filter((s) => s.status === 'hidden')).toHaveLength(9);
+    }
+
+    for (const letter of ['C', 'A', 'N', 'D', 'Y']) {
+      state = gameReducer(state, { type: 'INPUT_LETTER', letter, now: 100 }, deps);
+      expect(state.stage.outcome).toBe('playing');
+    }
+
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'E', now: 200 }, deps);
+    expect(state.stage.outcome).toBe('win');
+    expect(state.stage.wrongCount).toBe(0);
+    if (state.round.mode === 'hangman') {
+      const winSlots = deriveHangmanSlots(
+        state.round.target,
+        state.round.guessedLetters,
+        state.stage.outcome
+      );
+      expect(winSlots[5]).toEqual({ char: ' ', status: 'space' });
+      expect(winSlots.filter((s) => s.status === 'revealed')).toHaveLength(9);
+      expect(winSlots.map((s) => s.char).join('')).toBe('CANDY CANE');
+    }
+  });
+
+  it('preserves space slot and reveals full phrase cleanly on Hangman phrase loss', () => {
+    const deps = { dictionaries: createDefaultDictionaries() };
+    let state = createInitialGameState(deps, {
+      mode: 'hangman',
+      wordTheme: 'noel',
+      targetOverride: 'CHRISTMAS CAROL'
+    });
+
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'C', now: 100 }, deps);
+    state = gameReducer(state, { type: 'INPUT_LETTER', letter: 'A', now: 110 }, deps);
+
+    for (const wrong of ['B', 'D', 'E', 'F', 'G', 'J', 'K', 'N']) {
+      state = gameReducer(state, { type: 'INPUT_LETTER', letter: wrong, now: 200 }, deps);
+    }
+
+    expect(state.stage.outcome).toBe('lose');
+    if (state.round.mode === 'hangman') {
+      const lostSlots = deriveHangmanSlots(
+        state.round.target,
+        state.round.guessedLetters,
+        state.stage.outcome
+      );
+      expect(lostSlots).toHaveLength(15);
+      expect(lostSlots[9]).toEqual({ char: ' ', status: 'space' });
+      expect(lostSlots.filter((s) => s.status === 'revealed')).toHaveLength(4);
+      expect(lostSlots.filter((s) => s.status === 'missed')).toHaveLength(10);
+      expect(lostSlots.map((s) => s.char).join('')).toBe('CHRISTMAS CAROL');
     }
   });
 });
